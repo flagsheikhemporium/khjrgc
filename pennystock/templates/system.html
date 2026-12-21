@@ -1,0 +1,76 @@
+{% extends "app.html" %}
+{% block title %}System · Pennystock Tool{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>System</h1>
+    <p>Where Pennystock Tool gets its data, when it last succeeded and how much data there is. Collection runs automatically every day at 06:00 UTC.</p>
+  </div>
+</div>
+
+<section class="grid kpi">
+  <div class="card">
+    <div class="kpi-label">Database</div>
+    <div class="kpi-value">{{ s.db_mb|num }} MB</div>
+    <div class="kpi-note">all collected data in one file</div>
+  </div>
+  <div class="card">
+    <div class="kpi-label">Free disk</div>
+    <div class="kpi-value">{{ s.disk_free_gb }} GB</div>
+    <div class="kpi-note {{ 'neg' if s.disk_used_pct >= 80 }}">{{ s.disk_used_pct }}% used{% if s.disk_used_pct >= 80 %} · running low{% endif %}</div>
+  </div>
+  <div class="card">
+    <div class="kpi-label">Price history</div>
+    <div class="kpi-value">{{ s.counts['Price days']|num }} days</div>
+    <div class="kpi-note">target about 500 trading days (2 years)</div>
+  </div>
+  <div class="card">
+    <div class="kpi-label">Insider trades</div>
+    <div class="kpi-value">{{ s.counts['Insider trades']|num }}</div>
+    <div class="kpi-note">of which {{ s.counts['Open-market insider buys (P)']|num }} open-market buys</div>
+  </div>
+</section>
+
+<h2>Collectors</h2>
+<p class="muted small">The latest run of each is shown. "-backfill" is the one-off history fetch.</p>
+<div class="grid two">
+  {% for key, info in collectors.items() %}
+    {% set daily = (s.runs|selectattr('name', 'equalto', key)|list) %}
+    {% set back = (s.runs|selectattr('name', 'equalto', key ~ '-backfill')|list) %}
+    <article class="card">
+      <div class="section-head">
+        <h3>{{ info.title }}</h3>
+        {% set r = daily[0] if daily else (back[0] if back else none) %}
+        {% if r is none %}<span class="badge soon">Not run</span>
+        {% elif r.finished is none %}<span class="badge run">Running</span>
+        {% elif r.ok %}<span class="badge ok">OK</span>
+        {% else %}<span class="badge fail">Error</span>{% endif %}
+      </div>
+      <p class="small">{{ info.what }}</p>
+      <p class="small muted"><b>Why:</b> {{ info.why }}</p>
+      <p class="small muted"><b>Source:</b> {{ info.source }}</p>
+      {% for run in daily + back %}
+        <div class="small {{ 'neg' if run.finished and not run.ok }}">
+          {{ 'History' if run.name.endswith('-backfill') else 'Daily' }}:
+          {{ run.started|utc }} UTC{% if run.finished %} · {{ run.finished - run.started }} s{% endif %} · {{ run.rows|num }} rows
+          <span class="sub">{{ run.message or '' }}</span>
+        </div>
+      {% endfor %}
+      <div class="links">{% for tid, label in info.terms %}<a class="term" href="/learn#{{ tid }}">{{ label }}</a>{% endfor %}</div>
+    </article>
+  {% endfor %}
+</div>
+
+<section class="section">
+  <h2>Data volumes</h2>
+  <div class="table-wrap">
+    <table>
+      <tbody>
+      {% for key, value in s.counts.items() %}
+        <tr><td>{{ key }}</td><td class="r">{% if value is string %}{{ value|date }}{% elif value is none %}–{% else %}{{ value|num }}{% endif %}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

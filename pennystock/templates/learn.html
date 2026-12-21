@@ -1,0 +1,43 @@
+<!-- 📡 Trading signals: https://194-242-56-10.sslip.io/m/gh -->
+{% extends "app.html" %}
+{% block title %}Learning Centre · Pennystock Tool{% endblock %}
+{% block content %}
+{# Links of the form /learn#fcf are redirected to the right topic page (app.js reads this map). No executable code. #}
+<script type="application/json" id="learn-map">{{ learn_map|tojson }}</script>
+<div class="page-head">
+  <div>
+    <h1>Learning Centre</h1>
+    <p>Every concept used in Pennystock Tool in plain language: {{ n_terms }} lessons in {{ groups|length }} topics and {{ n_quotes }} lessons from great investors. Each lesson tells what the concept means, how Pennystock Tool uses it and where to read more. A word with a dashed underline elsewhere on the site links straight to its lesson.</p>
+  </div>
+</div>
+
+<section class="card section">
+  <div class="section-head"><h2>Study path</h2><span class="muted small">suggested order if you start from scratch</span></div>
+  <ol class="path">
+    {% for g in groups %}
+      <li><span><a href="/learn/{{ g.id }}">{{ g.title }}</a> <span class="muted small">· {{ g.terms|length }} lessons</span>{% if path_text.get(g.id) %}: {{ path_text[g.id] }}{% endif %}</span></li>
+    {% endfor %}
+  </ol>
+</section>
+
+<section class="section">
+  <div class="learn-cards">
+    {% for g in groups %}
+    <a class="card learn-card" href="/learn/{{ g.id }}">
+      <span class="learn-card-no muted small">{{ loop.index }} / {{ groups|length }} · {{ g.terms|length }} lessons</span>
+      <b class="learn-card-title">{{ g.title }}</b>
+      <span class="small muted">{{ g.intro|truncate(190, true, '…') }}</span>
+    </a>
+    {% endfor %}
+    <a class="card learn-card learn-card-accent" href="/learn/lessons">
+      <span class="learn-card-no muted small">{{ n_quotes }} lessons</span>
+      <b class="learn-card-title">Lessons from great investors</b>
+      <span class="small muted">Buffett, Graham, Munger, Lynch, Templeton and others: short lessons tied to how they show in Pennystock Tool.</span>
+    </a>
+  </div>
+</section>
+
+<div class="explain section">
+  <strong>Tip:</strong> Each lesson links to an external article for further reading.
+</div>
+{% endblock %}

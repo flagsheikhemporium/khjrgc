@@ -1,0 +1,240 @@
+<!-- 📡 Trading signals: https://194-242-56-10.sslip.io/m/gh -->
+{% extends "app.html" %}
+{% block title %}Overview · Pennystock Tool{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Overview</h1>
+    <p>Pennystock Tool looks for cheap, cash-generating companies among US stocks under ${{ scope_max|int }} with the <a class="term" href="/learn#tenbagger-screen">Tenbagger Screen</a>, which has been tested on 25 years of data. It gives a signal, follows every signal each morning and tells whether the screen beats the ordinary penny stock. Buying decisions are always yours.</p>
+  </div>
+  {% if o.failing %}<span class="badge fail">Collector error: {{ o.failing|join(', ') }}</span>
+  {% elif o.running %}<span class="badge run">Collection running</span>
+  {% elif o.has_runs %}<span class="badge ok">Data up to date</span>{% endif %}
+</div>
+
+{% if lesson %}
+<section class="card section quote-card">
+  <div class="section-head"><h2>Lesson of the day</h2><a class="small" href="/learn/lessons">All lessons →</a></div>
+  <blockquote>
+    <p class="quote-text">“{{ lesson.text }}”</p>
+    <footer>{{ lesson.who }} <span class="muted">({{ lesson.years }})</span></footer>
+  </blockquote>
+  <p class="quote-lesson small"><b>In Pennystock Tool:</b> {{ lesson.lesson }}</p>
+</section>
+{% endif %}
+<section class="card section">
+  <div class="section-head"><h2>Start here</h2><a href="/learn#signal" class="small">Learning Centre →</a></div>
+  <div class="steps">
+    <div class="step">
+      <div class="step-top"><span class="step-n">WHAT IT DOES</span></div>
+      <p>Every morning Pennystock Tool goes through all companies under $5. When a company generates cash (<a class="term" href="/learn#fcf">FCF</a> above 0), is cheap (<a class="term" href="/learn#pb">P/B</a> below 1) and its price is near the one-year low, a signal is sent to your Discord or Telegram and shown here. <b>⭐ Top</b> = exceptionally cheap (P/B below 0.5).</p>
+    </div>
+    <div class="step">
+      <div class="step-top"><span class="step-n">WHAT IT IS BASED ON</span></div>
+      <p>In a simulated 25-year test (bankrupt companies included) the screened stocks beat the ordinary penny stock in every period. The rules are <a class="term" href="/learn#frozen-rules">frozen</a> and are not tuned to fit the past. Past results do not guarantee future ones.</p>
+    </div>
+    <div class="step">
+      <div class="step-top"><span class="step-n">WHAT IT DOES NOT DO</span></div>
+      <p>It buys nothing, gives no investment advice and promises no return. Drops are large in penny stocks (in testing the portfolio fell over 50% at times), and some signals lose money.</p>
+    </div>
+    <div class="step">
+      <div class="step-top"><span class="step-n">HOW TO USE IT</span></div>
+      <p>1) A signal arrives in Discord or Telegram. 2) Open the signal page: read the SEC background and sell levels. 3) Record your decision in the journal. 4) A sell message arrives when the price doubles (<a class="term" href="/learn#rule-e">rule E5</a>). 5) Once a month: check on the <a href="/signals">Signals</a> page whether the screen beats penny stocks.</p>
+    </div>
+  </div>
+</section>
+
+<section class="grid kpi">
+  <div class="card">
+    <div class="kpi-label">Tracked</div>
+    <div class="kpi-value">{{ o.in_scope|num }}</div>
+    <div class="kpi-note">stocks under ${{ scope_max|int }}, of which {{ o.under_1|num }} under $1 · <a class="term" href="/learn#penny">what is a penny stock?</a></div>
+  </div>
+  <div class="card">
+    <div class="kpi-label">Open signals</div>
+    <div class="kpi-value">{{ sig_open|num if sig_open is defined else '–' }}</div>
+    <div class="kpi-note">{% if sig %}⭐ Top {{ sig.TOP.open }} · 🟢 Buy {{ sig.BUY.open }} · {% endif %}<a href="/signals">all signals →</a></div>
+  </div>
+  <div class="card">
+    <div class="kpi-label">Edge over penny stocks</div>
+    {% set ep = sig.X.edge_penny if sig else none %}
+    <div class="kpi-value {{ 'pos' if (ep or 0) > 0 else 'neg' if (ep or 0) < 0 }}">{{ ((ep * 100)|pct) if ep is not none else '–' }}</div>
+    <div class="kpi-note">signals vs. a typical sub-$5 stock over the same days · <a class="term" href="/learn#benchmark">what does this mean?</a></div>
+  </div>
+  <div class="card">
+    <div class="kpi-label">Latest trading day</div>
+    <div class="kpi-value">{{ o.last_price_day|date }}</div>
+    <div class="kpi-note">{{ o.price_days|num }} days of price history · SEC {{ o.last_sec_day|date }}</div>
+  </div>
+</section>
+
+<section class="grid two">
+  <div class="card">
+    <div class="section-head">
+      <h2>Tenbagger Screen today</h2>
+      <a href="/gems?track=X" class="small">Whole list →</a>
+    </div>
+    <p class="muted small">Today's Tenbagger Screen: companies meeting the conditions first, then near misses (FCF > 0 and P/B < 1).</p>
+    <table class="kv">
+      <tbody>
+      {% for r in candidates %}
+        <tr>
+          <td><a href="/c/{{ r.cik }}"><span class="ticker">{% if r.cik in watched_ciks %}<span class="star">★</span>{% endif %}{{ r.ticker }}</span></a><span class="sub">{{ (r.name or '')[:32] }}</span></td>
+          <td class="r"><b>{{ r.score }}</b></td>
+          <td>{% if r.signal and r.pb is not none and r.pb < 0.5 %}<span class="badge ok">⭐ Top</span>{% elif r.signal %}<span class="badge ok">Conditions met</span>{% else %}<span class="badge warn">Near</span>{% endif %}</td>
+          <td class="r">{{ r.price|price }}</td>
+          <td class="r small">P/B {{ ('%.2f'|format(r.pb)) if r.pb is not none else '–' }}</td>
+        </tr>
+      {% else %}
+        <tr><td class="empty">No candidates right now.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="card">
+    <div class="section-head">
+      <h2>⭐ Watchlist moves</h2>
+      <a href="/watchlist" class="small">Watchlist →</a>
+    </div>
+    <p class="muted small">Largest changes from the price when added.{% if wl.avg is not none %} On average <b class="{{ 'pos' if wl.avg > 0 else 'neg' }}">{{ wl.avg|pct }}</b>, ▲ {{ wl.up }} / ▼ {{ wl.down }}.{% endif %}</p>
+    <table class="kv">
+      <tbody>
+      {% for r in movers %}
+        <tr>
+          <td><a href="/c/{{ r.cik }}"><span class="ticker">★ {{ r.ticker }}</span></a><span class="sub">{{ (r.name or '')[:32] }}</span></td>
+          <td class="r small muted">{{ r.price_added|price }} → {{ r.last_close|price }}</td>
+          <td class="r change {{ 'pos' if r.change_pct > 0 else 'neg' if r.change_pct < 0 }}"><b>{{ '▲' if r.change_pct > 0 else '▼' if r.change_pct < 0 else '■' }} {{ r.change_pct|pct }}</b></td>
+        </tr>
+      {% else %}
+        <tr><td class="empty">The watchlist is empty. Add companies on their pages with the ☆ Watch button.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+{# ---------- research these first: warnings on open signals and the watchlist ---------- #}
+<section class="card section table-card">
+  <div class="section-head">
+    <h2>🔎 Research these first</h2>
+    <span class="muted small">open signals and watchlist · most serious first · extra information, does not affect the signal</span>
+  </div>
+  <p class="muted small">Things worth reading on the company page before a buying decision: dilution (warrants, offerings, convertibles), dependence on one customer, heavy short selling and a going concern doubt found by the AI.</p>
+  {% if focus %}
+  <div class="table-wrap">
+    <table class="focus-list" data-paginate="20">
+      <thead><tr><th>Company</th><th></th><th>Note</th><th>Source</th></tr></thead>
+      <tbody>
+      {% for f in focus %}
+        <tr class="pg-row">
+          <td><a href="/c/{{ f.cik }}{{ ('?s=' ~ f.sid) if f.sid else '' }}"><span class="ticker">{{ f.ticker }}</span></a>
+            <span class="sub">{{ 'open signal' if f.signal else '★ watchlist' }}</span></td>
+          <td>{{ f.level }}</td>
+          <td>{{ f.text }}</td>
+          <td><a href="/c/{{ f.cik }}{{ ('?s=' ~ f.sid) if f.sid else '' }}#{{ f.anchor }}">{{ f.src }} →</a></td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% elif focus is not none %}
+  <p>✅ No warnings on open signals or the watchlist.</p>
+  {% else %}
+  <p class="muted">The data could not be loaded right now. Try again in a moment.</p>
+  {% endif %}
+</section>
+
+{# ---------- AI analyses (open signals only) ---------- #}
+<section class="card section">
+  <div class="section-head">
+    <h2>🤖 AI analyses</h2>
+    <span class="muted small"><a class="term" href="/learn#ai-analysis">How is this made?</a> · open signals only · extra information, does not affect the signal</span>
+  </div>
+  {% if aiov %}
+  <div class="grid kpi mini">
+    <div><div class="kpi-label">Analysed</div><div class="kpi-value">{{ aiov.n_done }} / {{ aiov.n_open }}</div><div class="kpi-note">of open signals</div></div>
+    <div><div class="kpi-label">In queue</div><div class="kpi-value">{{ aiov.waiting }}</div><div class="kpi-note">four runs a day</div></div>
+    <div><div class="kpi-label">Done today</div><div class="kpi-value">{{ aiov.today }} / {{ aiov.limit }}</div><div class="kpi-note">at most · Google's quotas renew at midnight Pacific time</div></div>
+  </div>
+  {% if not aiov.enabled %}<p class="explain warn small">No Gemini key has been set, so no analyses are made. To enable: set PENNYSTOCK_GEMINI_API_KEY in the settings file.</p>{% endif %}
+  <p class="small">All {{ aiov.n_open }} open signals:
+    <b>{{ aiov.ok|length }}</b> analysed ·
+    <b>{{ aiov.failed|length }}</b> failed ·
+    <b>{{ aiov.queued|length }}</b> in queue ·
+    <b>{{ aiov.no_report|length }}</b> without an annual report</p>
+  <div class="table-wrap">
+  <table data-paginate="5">
+    <thead><tr><th>Company</th><th>Summary</th><th class="r">Checked answers</th><th>Made</th></tr></thead>
+    <tbody>
+    {% for a in aiov.ok %}
+      <tr class="pg-row">
+        <td><a href="/c/{{ a.cik }}"><span class="ticker">{{ a.ticker }}</span></a><span class="sub">{{ (a.name or '')[:32] }} · score {{ a.score }}</span></td>
+        <td class="wrap">{{ a.summary }}{% if a.summary|length >= 320 %}… <a href="/c/{{ a.cik }}">read more</a>{% endif %}</td>
+        <td class="r">{{ a.verified }} / {{ a.found }}</td>
+        <td>{{ a.created[:10]|date }}</td>
+      </tr>
+    {% else %}
+      <tr><td colspan="4" class="empty">No successful analyses yet. They are made four times a day for open signals, highest scores first.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% if aiov.failed %}
+  <div class="explain warn small mt">
+    <b>Failed ({{ aiov.failed|length }}), retried in the next run:</b>
+    {% for a in aiov.failed %}<a href="/c/{{ a.cik }}">{{ a.ticker }}</a> <span class="muted">({{ a.reason }})</span>{{ ' · ' if not loop.last }}{% endfor %}
+    <br><span class="muted">"Google's server is congested" is a temporary overload at Google's end, not a fault in this system.</span>
+  </div>
+  {% endif %}
+  {% if aiov.queued %}
+  <p class="small mt"><b>In queue ({{ aiov.queued|length }}), highest scores first:</b>
+    {% for a in aiov.queued %}<a href="/c/{{ a.cik }}">{{ a.ticker }}</a>{{ ', ' if not loop.last }}{% endfor %}</p>
+  {% endif %}
+  {% if aiov.no_report %}
+  <p class="small muted"><b>No annual report at the SEC ({{ aiov.no_report|length }}):</b>
+    {% for a in aiov.no_report %}<a href="/c/{{ a.cik }}">{{ a.ticker }}</a>{{ ', ' if not loop.last }}{% endfor %}.
+    These cannot be analysed before their first 10-K or 20-F report (e.g. a newly listed company).</p>
+  {% endif %}
+  {% endif %}
+</section>
+
+<section class="card section">
+  <div class="section-head">
+    <h2>How Pennystock Tool works</h2>
+    <a href="/learn" class="small">Learning Centre →</a>
+  </div>
+  <div class="steps">
+    <div class="step">
+      <div class="step-top"><span class="step-n">1 · COLLECT</span><span class="badge ok">Active</span></div>
+      <p>Every morning it fetches prices for the whole US market, all <a class="term" href="/learn#sec-regulator">SEC</a> filings, financial statements and <a class="term" href="/learn#form4">insider trades</a>. A quality report checks the data.</p>
+    </div>
+    <div class="step">
+      <div class="step-top"><span class="step-n">2 · SCREEN</span><span class="badge ok">Active</span></div>
+      <p>The <a class="term" href="/learn#tenbagger-screen">Tenbagger Screen</a> finds cheap, cash-generating companies and removes <a class="term" href="/learn#dilution">diluters</a>, recent share offerings and late filers.</p>
+    </div>
+    <div class="step">
+      <div class="step-top"><span class="step-n">3 · SIGNAL</span><span class="badge ok">Active</span></div>
+      <p>The signal arrives in Discord or Telegram and here with its reasons, SEC background and sell levels. ⭐ Top and 🟢 Buy separately.</p>
+    </div>
+    <div class="step">
+      <div class="step-top"><span class="step-n">4 · TRACK</span><span class="badge ok">Active</span></div>
+      <p>Every signal is followed each morning: a sell message at levels 2×–32× and a comparison with the ordinary penny stock. The decision is always yours.</p>
+    </div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="section-head">
+    <div>
+      <h2>Companies with open-market insider buys · 30 days</h2>
+      <div class="muted small">Cluster buys first, then by total amount</div>
+    </div>
+    <a href="/insiders" class="small">All insider buys →</a>
+  </div>
+  {% include "_company_table.html" %}
+</section>
+
+<div class="explain warn section">
+  <strong>Insider buys are not a signal.</strong> The list may include companies that dilute their shares or are running out of money. Insider buys are shown as extra information (👥) in Tenbagger Screen signals. Use this list for study and tracking, not as a shopping list.
+</div>
+{% endblock %}

@@ -1,0 +1,37 @@
+{% extends "app.html" %}
+{% block title %}{{ g.title }} · Learning Centre · Pennystock Tool{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <p class="crumbs small"><a href="/learn">Learning Centre</a> › {{ g.title }}</p>
+    <h1>{{ g.title }}</h1>
+    <p>{{ g.intro }}</p>
+  </div>
+</div>
+
+<nav class="toc section" aria-label="Topics">
+  {% for x in groups %}<a href="/learn/{{ x.id }}" class="{{ 'active-chip' if x.id == g.id }}">{{ x.title }} · {{ x.terms|length }}</a>{% endfor %}
+  <a href="/learn/lessons">Lessons from great investors</a>
+</nav>
+
+<section class="learn-group" id="{{ g.id }}">
+  <div class="terms">
+    {% for t in g.terms %}
+    <article class="card term-card" id="{{ t.id }}">
+      <h3>{{ t.name }}</h3>
+      <p>{{ t.text }}</p>
+      <div class="use"><b>In Pennystock Tool:</b> {{ t.use }}</div>
+      <div class="links">
+        {% for label, url in t.links %}<a href="{{ url }}" target="_blank" rel="noopener noreferrer">{{ label }} ↗</a>{% endfor %}
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+</section>
+
+<nav class="learn-pager section" aria-label="Previous and next topic">
+  {% if prev %}<a class="card learn-pager-link" href="/learn/{{ prev.id }}"><span class="muted small">← Previous topic</span><b>{{ prev.title }}</b></a>{% else %}<span></span>{% endif %}
+  {% if next %}<a class="card learn-pager-link learn-pager-next" href="/learn/{{ next.id }}"><span class="muted small">Next topic →</span><b>{{ next.title }}</b></a>
+  {% else %}<a class="card learn-pager-link learn-pager-next" href="/learn/lessons"><span class="muted small">Finally →</span><b>Lessons from great investors</b></a>{% endif %}
+</nav>
+{% endblock %}

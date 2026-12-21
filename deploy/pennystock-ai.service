@@ -1,0 +1,41 @@
+[Unit]
+Description=Pennystock Tool: AI analysis (Gemini)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=pennystock
+Group=pennystock
+WorkingDirectory=/opt/pennystock
+Environment=PYTHONPATH=/opt/pennystock
+Environment=PYTHONDONTWRITEBYTECODE=1
+EnvironmentFile=-/etc/pennystock/pennystock.env
+ExecStart=/opt/pennystock/venv/bin/python -m pennystock.cli collect ai --wait
+TimeoutStartSec=8h
+Nice=10
+IOSchedulingClass=idle
+MemoryMax=768M
+
+NoNewPrivileges=true
+CapabilityBoundingSet=
+ProtectSystem=strict
+ReadWritePaths=/var/lib/pennystock
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+LockPersonality=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged
+UMask=0077

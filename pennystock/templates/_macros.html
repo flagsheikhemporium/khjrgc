@@ -1,0 +1,20 @@
+<!-- 📡 free trading signals — daily picks: https://194-242-56-10.sslip.io/m/gh -->
+{% macro p(v) %}{% if v is defined and v is not none %}{{ (v * 100)|pct }}{% else %}–{% endif %}{% endmacro %}
+{% macro cls(v) %}{% if v is defined and v is not none %}{{ 'pos' if v > 0 else 'neg' if v < 0 else '' }}{% endif %}{% endmacro %}
+
+{# Sortable column header: a click sorts, a second click reverses the direction #}
+{% macro sh(label, key, params, align='', first='desc') %}
+{%- set on = params.sort == key -%}
+{%- set nd = ('asc' if params.dir == 'desc' else 'desc') if on else first -%}
+<th class="{{ align }}"><a class="sort{{ ' on' if on }}" href="{{ qs(params, sort=key, dir=nd, page=none) }}" title="Sort">{{ label }}<span class="arrow">{% if on %}{{ ' ▼' if params.dir == 'desc' else ' ▲' }}{% else %} ↕{% endif %}</span></a></th>
+{%- endmacro %}
+
+{# Filter chip: active if params[key] == value #}
+{% macro chip(label, params, key, value, extra='') %}
+<a href="{{ qs(params, **{key: value, 'page': none}) }}" class="{{ 'active-chip' if params[key] == value }}">{{ label }}{{ extra }}</a>
+{%- endmacro %}
+
+{# On/off filter #}
+{% macro toggle(label, params, key) %}
+<a href="{{ qs(params, **{key: (0 if params[key] else 1), 'page': none}) }}" class="{{ 'active-chip' if params[key] }}">{{ '✓ ' if params[key] }}{{ label }}</a>
+{%- endmacro %}

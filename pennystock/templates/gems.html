@@ -1,0 +1,94 @@
+{% extends "app.html" %}
+{% block title %}Screen today · Pennystock Tool{% endblock %}
+{% block content %}
+{% from "_macros.html" import sh, chip %}
+<div class="page-head">
+  <div>
+    <h1>{{ 'Tenbagger Screen: screen today' if params.track == 'X' else 'Research: deep value and activists' }}</h1>
+    <p>Today's <a class="term" href="/learn#tenbagger-screen">Tenbagger Screen</a>: first the companies that meet every condition, then near misses that still lack one. A near miss can become a signal later. Hover over the "Near" badge to see which condition is missing.</p>
+  </div>
+  {% if g.as_of %}<span class="badge run">{{ g.as_of|date }}</span>{% endif %}
+</div>
+
+{% set tab = 'SCREEN' if params.track == 'X' else params.track %}
+{% include "_k10_tabs.html" %}
+
+<div class="filters card">
+  <div class="filter-row"><span class="filter-label">Show</span>
+    {% for key, label in views.items() %}{{ chip(label, params, 'view', key, ' · ' ~ g.counts[key]) }}{% endfor %}
+  </div>
+  <div class="filter-row"><span class="filter-label">Price</span>
+    {% for key, label in bands.items() %}{{ chip(label, params, 'band', key) }}{% endfor %}
+    <a href="/gems?track={{ params.track }}" class="reset">Clear filters</a>
+  </div>
+</div>
+
+<div class="explain section">
+  {% if params.track == 'X' %}
+  <strong>The Tenbagger Screen is Pennystock Tool's main signal.</strong> A signal is created when all conditions are met: positive free cash flow, <a class="term" href="/learn#pb">P/B</a> below 1, price at most 25% above the 12-month low, market cap below $500M and daily dollar volume above $100,000. In the simulated 25-year test (entries 2000–2020, 5-year follow-up) the median of these stocks was <b>+61%</b>, while the median of all sub-$5 stocks was −24%. 7.1% rose 10-fold (3.5% of all) and 3.6% crashed more than 90% (14.8% of all). Selling: <b>rule E</b>, i.e. half at every double (2×, 4×, 8×, 16×) and the rest at 32×. The list also shows near misses (FCF > 0 and P/B < 1) that still lack a condition.
+  <br><b>⭐ Top = P/B below 0.5.</b> In the 25-year refinement study this was the only extra condition that clearly improved the result in both decades: 5-year median +213% / +44% (whole screen +113% / +39%) and 10x hits 16.4% / 6.8%. The score orders the list: Top +30, FCF yield over 25% +10, price under $1 +10. The last two add upside but also crash risk.
+  <br><b>Revenue growth of at most +37%/yr</b> is a condition, because fast-growing penny stocks were the weakest in all three periods (24-month median −42% in the 2020s). <b>The penny market's 12-month change</b> is shown in the signal: the screen worked best after the whole penny market had first fallen over 25%. An accounting loss (ROE &lt; 0) did no harm as long as cash flow was positive.
+  {% elif params.track == 'V' %}
+  <strong>How to read this?</strong> <b>Market cap / NCAV</b> tells what percentage of net current asset value the market is pricing. Below 100% is a net-net.
+  {% else %}
+  <strong>How to read this?</strong> The list shows 13D filings from the last 90 days.
+  {% endif %}
+  The rules were frozen on 2026-11-22 and are not tuned on old test data.
+</div>
+
+<section class="card section table-card">
+  <div class="section-head"><h2>{{ views[params.view] }}</h2><span class="muted small">{{ g.rows|length }} companies</span></div>
+  <div class="table-wrap">
+    <table data-paginate="20">
+      <thead><tr>
+        {% if params.track == 'K' %}{{ sh('Filing', 'event', params) }}{% endif %}
+        {{ sh('Company', 'ticker', params, '', 'asc') }}
+        {{ sh('Price', 'price', params, 'r') }}
+        {{ sh('Market cap', 'mcap', params, 'r') }}
+        {% if params.track == 'X' %}
+        {{ sh('FCF yield', 'fcf', params, 'r') }}
+        {{ sh('P/B', 'ratio', params, 'r', 'asc') }}
+        {% else %}
+        <th class="r">NCAV</th>
+        {{ sh('Mkt cap / NCAV', 'ratio', params, 'r', 'asc') }}
+        {% endif %}
+        {{ sh('F-score', 'fscore', params, 'r') }}
+        {{ sh('Share count 12 mo', 'dilution', params, 'r', 'asc') }}
+        {% if params.track == 'K' %}<th>Filer</th>{% endif %}
+        {{ sh('Score', 'score', params, 'r') }}
+        <th>Status</th>
+      </tr></thead>
+      <tbody>
+      {% for r in g.rows %}
+        <tr>
+          {% if params.track == 'K' %}<td>{{ r.event_date|date }}</td>{% endif %}
+          <td><a href="/c/{{ r.cik }}"><span class="ticker">{% if r.cik in watched_ciks %}<span class="star">★</span>{% endif %}{{ r.ticker }}</span></a><span class="sub">{{ (r.name or '')[:34] }}</span></td>
+          <td class="r">{{ r.price|price }}</td>
+          <td class="r">{{ r.market_cap|usd }}</td>
+          {% if params.track == 'X' %}
+          <td class="r {{ 'pos' if r.fcf and r.market_cap and r.fcf > 0 }}">{{ ((r.fcf / r.market_cap * 100)|round|int ~ '%') if r.fcf is not none and r.market_cap else '–' }}<span class="sub">{{ r.fcf|usd }}</span></td>
+          <td class="r {{ 'pos' if r.pb is not none and r.pb < 1 }}">{{ ('%.2f'|format(r.pb)) if r.pb is not none else '–' }}</td>
+          {% else %}
+          <td class="r">{{ r.ncav|usd if r.ncav is not none else '–' }}</td>
+          <td class="r {{ 'pos' if r.ratio is not none and r.ratio <= 0.67 }}">{{ ((r.ratio * 100)|round|int) ~ '%' if r.ratio is not none else '–' }}</td>
+          {% endif %}
+          <td class="r">{{ r.fscore if r.fscore is not none else '–' }}{% if r.fscore is not none %}<span class="sub">/{{ r.fscore_n }}</span>{% endif %}</td>
+          <td class="r {{ 'pos' if (r.dilution or 0) < 0 else 'neg' if (r.dilution or 0) > 10 }}">{{ ('%+.0f'|format(r.dilution)) ~ '%' if r.dilution is not none else '–' }}</td>
+          {% if params.track == 'K' %}<td class="small">{% for a in r.activists[-1:] %}{{ a.filers[:2]|join(', ') }}{% endfor %}</td>{% endif %}
+          <td class="r"><b>{{ r.score }}</b></td>
+          <td>{% if r.signal and params.track == 'X' and r.pb is not none and r.pb < 0.5 %}<span class="badge ok">⭐ Top</span>{% elif r.signal %}<span class="badge ok">Signal</span>{% elif r.passed %}<span class="badge warn">Screen OK</span>{% elif params.track == 'X' %}<span class="badge soon" title="{{ r.rejections|join(' · ') }}">Near</span><span class="sub">{{ (r.rejections[0] if r.rejections else '')[:60] }}</span>{% else %}<span class="badge fail" title="{{ r.rejections|join(' · ') }}">Rejected</span><span class="sub">{{ (r.rejections[0] if r.rejections else '')[:48] }}</span>{% endif %}
+            {% if 'insider_buy' in r.tags %}<span class="badge soon" title="Insiders bought within 90 days">◆ insiders</span>{% endif %}
+            {% if 'buyback' in r.tags %}<span class="badge soon" title="Share count has fallen">↓ shares</span>{% endif %}
+            {% if params.track == 'V' and 'activist' in r.tags %}<span class="badge soon" title="13D 180 days">◈ 13D</span>{% endif %}
+          </td>
+        </tr>
+      {% else %}
+        <tr><td colspan="11" class="empty">No companies in this selection. The list is updated in the morning run (or with <code>sudo pennystock-cli collect tracks</code>).</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<div class="explain warn section"><strong>Not investment advice.</strong> A cheap stock is often cheap for a reason. Read the SEC background and business analysis on each company's page before doing anything.</div>
+{% endblock %}

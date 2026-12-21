@@ -1,0 +1,72 @@
+<!-- 📡 Trading signals: https://194-242-56-10.sslip.io/m/gh -->
+{% extends "app.html" %}
+{% block title %}Watchlist · Pennystock Tool{% endblock %}
+{% block content %}
+{% from "_macros.html" import sh, chip %}
+<div class="page-head"><div><h1>⭐ Watchlist</h1>
+  <p>Companies you have chosen to follow. When you add one, the current price is stored, and here you see whether the price has risen or fallen since. Tag companies with your own labels (Edit). ★ appears next to the company in every other list too.</p></div></div>
+
+<section class="grid kpi">
+  <div class="card"><div class="kpi-label">Tracked</div><div class="kpi-value">{{ wl.counts.values()|sum }}</div><div class="kpi-note">companies</div></div>
+  <div class="card"><div class="kpi-label">Up since added</div><div class="kpi-value pos">▲ {{ wl.up }}</div><div class="kpi-note">companies</div></div>
+  <div class="card"><div class="kpi-label">Down since added</div><div class="kpi-value neg">▼ {{ wl.down }}</div><div class="kpi-note">companies</div></div>
+  <div class="card"><div class="kpi-label">Average change</div>
+    <div class="kpi-value {{ 'pos' if (wl.avg or 0) > 0 else 'neg' if (wl.avg or 0) < 0 }}">{{ wl.avg|pct }}</div><div class="kpi-note">from price when added to now</div></div>
+</section>
+
+<div class="filters card section">
+  <div class="filter-row"><span class="filter-label">Label</span>
+    {{ chip('All', params, 'tag', '') }}
+    {% for key, (label, color) in tags.items() if key %}{{ chip(label, params, 'tag', key, ' · ' ~ wl.counts[key]) }}{% endfor %}
+  </div>
+</div>
+
+<div class="table-wrap section">
+  <table data-paginate="20">
+    <thead><tr>
+      {{ sh('Company', 'ticker', params, '', 'asc') }}
+      {{ sh('Added', 'added', params) }}
+      {{ sh('Now', 'price', params, 'r') }}
+      {{ sh('Change', 'change', params, 'r') }}
+      {{ sh('Screen', 'score', params) }}
+      <th>Latest insider buy</th>
+      <th>Risk flags</th>
+      <th></th>
+    </tr></thead>
+    <tbody>
+    {% for r in wl.rows %}
+      {% set t = tags.get(r.tag, tags['']) %}
+      <tr id="w{{ r.cik }}" class="{{ 'row-up' if (r.change_pct or 0) > 0 else 'row-down' if (r.change_pct or 0) < 0 }}">
+        <td>
+          <a href="/c/{{ r.cik }}"><span class="ticker">★ {{ r.ticker or ('CIK ' ~ r.cik) }}</span></a>
+          {% if r.tag %}<span class="badge {{ t[1] }}">{{ t[0] }}</span>{% endif %}
+          {% if r.open_signal %}<a class="badge ok" href="/c/{{ r.cik }}?s={{ r.open_signal }}">Open signal</a>{% endif %}
+          <span class="sub">{{ (r.name or '')[:40] }}</span>
+          {% if r.note %}<span class="sub note">📝 {{ r.note }}</span>{% endif %}
+        </td>
+        <td>{{ r.price_added|price }}<span class="sub">{{ r.date_added|date if r.date_added else (r.added|utc)[:10] }}</span></td>
+        <td class="r">{{ r.last_close|price }}<span class="sub">{{ r.last_date|date if r.last_date else '' }}</span></td>
+        <td class="r change {{ 'pos' if (r.change_pct or 0) > 0 else 'neg' if (r.change_pct or 0) < 0 }}">
+          {% if r.change_pct is none %}–{% else %}{{ '▲' if r.change_pct > 0 else '▼' if r.change_pct < 0 else '■' }} {{ r.change_pct|pct }}{% endif %}</td>
+        <td>{% if r.signal %}<span class="badge ok">Signal {{ r.score }}</span>{% elif r.passed %}<span class="badge soon">Passed · {{ r.score }}</span>{% elif r.passed is not none %}<span class="badge fail">Rejected</span>{% else %}<span class="muted small">not screened</span>{% endif %}</td>
+        <td>{{ r.last_buy|date if r.last_buy else '–' }}</td>
+        <td class="wrap">{% for f in r.flag_list %}<a class="badge {{ 'fail' if f.severity == 'red' else 'warn' if f.severity == 'yellow' else 'soon' }}" href="/learn#{{ f.anchor }}" title="{{ f.text }}">{{ f.title }}</a> {% else %}<span class="badge ok">Clean</span>{% endfor %}</td>
+        <td class="actions">
+          <details>
+            <summary class="btn-ghost">Edit</summary>
+            <form method="post" action="/watchlist/{{ r.cik }}/note" class="watch-edit">
+              <input type="hidden" name="csrf" value="{{ csrf }}">
+              <select name="tag" aria-label="Label">{% for key, (label, color) in tags.items() %}<option value="{{ key }}" {{ 'selected' if r.tag == key }}>{{ label }}</option>{% endfor %}</select>
+              <button type="submit" class="btn-small">Save</button>
+            </form>
+          </details>
+          <form method="post" action="/watchlist/{{ r.cik }}"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="back" value="/watchlist"><button class="btn-ghost" type="submit" title="Remove from the list">✕ Remove</button></form>
+        </td>
+      </tr>
+    {% else %}
+      <tr><td colspan="8" class="empty">The list is empty. Open a company page and press ☆ Watch.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

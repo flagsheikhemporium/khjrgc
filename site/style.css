@@ -1,0 +1,63 @@
+/* Penny copper on cool paper. The coin that gets smaller at each sale is the one decorative idea. */
+:root {
+  --paper: #f7f9f8; --band: #e9efec; --ink: #14241f; --soft: #4b5c56; --line: #cbd6d1;
+  --copper: #a3481f; --copper-ink: #fff; --card: #fff;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --paper: #0f1714; --band: #16211d; --ink: #e6eeea; --soft: #a3b3ac; --line: #2c3b35; --copper: #e58a5c; --copper-ink: #1c0d05; --card: #1b2823; }
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 1.0625rem/1.6 system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif; }
+.wrap { width: min(76rem, 100% - 2.5rem); margin-inline: auto; }
+section { padding-block: clamp(3rem, 7vw, 5.5rem); }
+.band { background: var(--band); }
+a { color: var(--copper); text-underline-offset: .18em; }
+a:focus-visible, pre:focus-visible { outline: 3px solid var(--copper); outline-offset: 3px; }
+.skip { position: absolute; left: -999px; } .skip:focus { left: 1rem; top: 1rem; }
+h1, h2 { font-weight: 750; letter-spacing: -.022em; line-height: 1.12; text-wrap: balance; margin: 0 0 1.1rem; }
+h1 { font-size: clamp(2.1rem, 5.2vw, 3.9rem); max-width: 20ch; }
+h2 { font-size: clamp(1.6rem, 3vw, 2.3rem); max-width: 26ch; }
+h3 { font-size: 1.1rem; margin: 0 0 .5rem; }
+p { margin: 0 0 1rem; } .measure, .lead { max-width: 66ch; }
+.lead { font-size: 1.2rem; color: var(--soft); }
+.top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem 2rem; padding-block: 1.1rem; }
+.brand { display: flex; align-items: center; gap: .6rem; font-weight: 700; color: var(--ink); text-decoration: none; }
+.brand svg { width: 1.7rem; }
+.top nav { display: flex; flex-wrap: wrap; gap: .4rem 1.5rem; }
+.top nav a { color: var(--soft); text-decoration: none; padding-block: .3rem; } .top nav a:hover, .top nav .gh { color: var(--copper); }
+.rim { fill: none; stroke: var(--copper); stroke-width: 3; } .fill { fill: var(--copper); }
+.hero { padding-top: clamp(1.5rem, 4vw, 3.5rem); }
+.actions { display: flex; flex-wrap: wrap; gap: .8rem; margin-top: 1.6rem; }
+.btn { background: var(--copper); color: var(--copper-ink); border: 2px solid var(--copper); border-radius: 6px; padding: .65rem 1.2rem; font-weight: 650; text-decoration: none; }
+.btn.quiet { background: none; color: var(--copper); } .btn:hover { text-decoration: underline; }
+figure { margin: 0; } img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 10px; }
+figcaption, .note, caption { color: var(--soft); font-size: .94rem; } figcaption { margin-top: .7rem; max-width: 70ch; }
+.shot { margin-top: 2.8rem; }
+.split { display: grid; gap: 2.5rem; } @media (min-width: 56rem) { .split { grid-template-columns: 5fr 6fr; gap: 4.5rem; } }
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+caption { text-align: left; padding-bottom: .6rem; }
+th, td { padding: .62rem 0; border-top: 1px solid var(--line); text-align: left; font-weight: 400; vertical-align: top; }
+.rules td { text-align: right; font-weight: 650; padding-left: 1rem; }
+.scroll { overflow-x: auto; max-width: 52rem; margin-block: 1.6rem 2.4rem; }
+.data th, .data td { padding-right: 1.5rem; } .data thead th { border-top: 0; color: var(--soft); font-size: .94rem; }
+.data td { font-size: 1.35rem; } .data td:last-child { font-weight: 700; color: var(--copper); }
+.ladder { list-style: none; padding: 0; margin: 2.4rem 0 1.6rem; display: grid; grid-template-columns: repeat(6, 1fr); gap: 1.2rem; }
+.ladder svg { width: 100%; max-width: 7.5rem; display: block; margin-bottom: .7rem; }
+.ladder b { display: block; font-size: 1.5rem; line-height: 1.2; } .ladder span, .ladder small { display: block; } .ladder small { color: var(--soft); font-size: .9rem; }
+@media (max-width: 46rem) { .ladder { grid-template-columns: repeat(3, 1fr); row-gap: 1.8rem; } }
+.note { max-width: 78ch; }
+.bubble { background: var(--card); border: 1px solid var(--line); border-radius: 4px 16px 16px 16px; padding: 1.3rem 1.5rem; align-self: start; font-size: 1rem; }
+.bubble p { margin-bottom: .8rem; } .bubble .foot { margin: 0; color: var(--soft); font-size: .9rem; }
+.findings { display: grid; gap: 2rem; margin-bottom: 1.5rem; } @media (min-width: 50rem) { .findings { grid-template-columns: 1fr 1fr; gap: 4rem; } }
+.findings ul { margin: 0; padding-left: 1.2rem; } .findings li { margin-bottom: .45rem; }
+#inside { padding-top: 0; }
+.gallery { display: grid; gap: 2.5rem; margin-top: 2rem; }
+@media (min-width: 56rem) { .gallery { grid-template-columns: 1.25fr 1fr; } .gallery .wide { grid-row: span 2; } }
+pre { background: var(--ink); color: var(--paper); border-radius: 8px; padding: 1.1rem 1.3rem; overflow-x: auto; font-size: .98rem; line-height: 1.75; margin: 1.5rem 0; }
+@media (prefers-color-scheme: dark) { pre { background: #080d0b; color: var(--ink); } }
+.safe { display: grid; gap: 1.6rem; margin: 2.4rem 0 0; } @media (min-width: 50rem) { .safe { grid-template-columns: repeat(3, 1fr); gap: 3rem; } }
+.safe dt { font-weight: 700; } .safe dd { margin: .25rem 0 0; color: var(--soft); }
+footer { padding-block: 2.5rem; font-size: .95rem; } footer p { max-width: 80ch; } footer p:last-child { margin: 0; }

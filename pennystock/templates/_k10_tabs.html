@@ -1,0 +1,7 @@
+{# Tabs of the Tenbagger Screen: signals (Top, Buy, all) and today's screen in one place #}
+<nav class="toc" aria-label="Tenbagger Screen">
+  <a href="/signals?track=TOP" class="{{ 'active-chip' if tab == 'TOP' }}">⭐ Top signals</a>
+  <a href="/signals?track=BUY" class="{{ 'active-chip' if tab == 'BUY' }}">🟢 Buy signals</a>
+  <a href="/signals?track=X" class="{{ 'active-chip' if tab == 'X' }}">◎ All signals</a>
+  <a href="/gems?track=X" class="{{ 'active-chip' if tab == 'SCREEN' }}">🔎 Screen today and near misses</a>
+</nav>

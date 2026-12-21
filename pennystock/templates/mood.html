@@ -1,0 +1,132 @@
+{% extends "app.html" %}
+{% block title %}Fear & greed · Pennystock Tool{% endblock %}
+{% block content %}
+<div class="page-head"><div>
+  <h1>Fear &amp; greed</h1>
+  <p>The mood of the whole US stock market as one number, 0–100. The index is calculated every morning from Pennystock Tool's own data using seven gauges scored against their own two-year history. Tested on 25 years of data: a mood gauge, not a buy signal (result below). The index does not change Tenbagger Screen signals and sends no notifications. <a class="term" href="/learn#fear-greed">How is the index calculated?</a></p>
+</div></div>
+
+{% if md %}
+<section class="grid two section">
+  {# ---------- meter ---------- #}
+  <div class="card mood-card">
+    <div class="mood-card-head">
+      <h2>Fear &amp; greed index</h2>
+      <p class="muted small">Whole US stock market, a combination of several gauges</p>
+    </div>
+    <div class="mood-now"><span class="muted">Now</span><b class="mood-name lvl-text-{{ md.key }}">{{ md.label }}</b></div>
+    <svg class="mood-gauge" viewBox="0 0 300 175" role="img" aria-label="Index {{ md.value }}: {{ md.label }}">
+      <defs>
+        <linearGradient id="mg" x1="0" x2="1" y1="0" y2="0">
+          <stop offset="0" stop-color="#e5533d"/><stop offset="0.3" stop-color="#ec8a3c"/>
+          <stop offset="0.5" stop-color="#e8c547"/><stop offset="0.75" stop-color="#9fd067"/><stop offset="1" stop-color="#4cc38a"/>
+        </linearGradient>
+      </defs>
+      <path d="M 30 150 A 120 120 0 0 1 270 150" fill="none" stroke="url(#mg)" stroke-width="16" stroke-linecap="round"/>
+      <text x="22" y="172" class="mood-axis">0</text><text x="270" y="172" class="mood-axis">100</text>
+      <line x1="150" y1="150" x2="{{ md.angle.x }}" y2="{{ md.angle.y }}" class="mood-needle" stroke-width="4" stroke-linecap="round"/>
+      <circle cx="150" cy="150" r="9" class="mood-hub" stroke-width="3"/>
+      <circle cx="{{ md.angle.bx }}" cy="{{ md.angle.by }}" r="19" class="mood-dot lvl-{{ md.key }}"/>
+      <text x="{{ md.angle.bx }}" y="{{ md.angle.by + 6 }}" text-anchor="middle" class="mood-dot-val">{{ md.value }}</text>
+    </svg>
+    <div class="mood-scale small muted">
+      <span>0–24 extreme fear</span><span>25–44 fear</span><span>45–55 neutral</span><span>56–75 greed</span><span>76–100 extreme greed</span>
+    </div>
+    <p class="muted small">Updated {{ md.date|date }} · history {{ md.n_days }} trading days</p>
+  </div>
+
+  {# ---------- history values ---------- #}
+  <div class="card mood-card">
+    <div class="mood-card-head"><h2>Earlier values</h2></div>
+    <ul class="mood-hist">
+      {% for h in md.history %}
+      <li>
+        <div><span class="muted">{{ h.label }}</span><b class="lvl-text-{{ h.key }}">{{ h.name }}</b><span class="muted small">{{ h.date|date }}</span></div>
+        <span class="mood-badge lvl-{{ h.key }}">{{ h.value }}</span>
+      </li>
+      {% endfor %}
+    </ul>
+  </div>
+</section>
+
+{# ---------- investor lesson for this situation ---------- #}
+<section class="card section quote-card">
+  <blockquote>
+    <p class="quote-text">“{{ quote.text }}”</p>
+    <footer>{{ quote.who }} <span class="muted">({{ quote.years }})</span></footer>
+  </blockquote>
+  <p class="quote-lesson"><b>What this means in Pennystock Tool:</b> {{ quote.lesson }}</p>
+  <p class="muted small"><a href="/learn/lessons">All lessons from great investors →</a></p>
+</section>
+
+{# ---------- gauges ---------- #}
+<section class="card section">
+  <div class="section-head"><h2>Seven gauges</h2><span class="muted small">score 0–100: low = fear, high = greed</span></div>
+  <div class="mood-parts">
+    {% for p in md.parts %}
+    <div class="mood-part">
+      <div class="mood-part-head"><b>{{ p.name }}</b><span class="mood-badge small-badge lvl-{{ p.level }}">{{ p.score|round|int if p.score is not none else '–' }}</span></div>
+      <svg class="mood-part-bar" viewBox="0 0 100 8" preserveAspectRatio="none" aria-hidden="true">
+        <rect x="0" y="2" width="100" height="4" rx="2" class="mood-track"/>
+        {% if p.score is not none %}<rect x="0" y="2" width="{{ p.score }}" height="4" rx="2" class="mood-fill lvl-{{ p.level }}"/>{% endif %}
+      </svg>
+      <span class="small lvl-text-{{ p.level }}">{{ p.label }}</span>
+      <p class="small muted">{{ p.expl }}</p>
+      <a class="small" href="/learn#{{ p.anchor }}">How to read this? →</a>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+
+{# ---------- history ---------- #}
+<section class="card section">
+  <div class="section-head"><h2>The index over the last year</h2><span class="muted small">colour bands: fear at the bottom, greed at the top</span></div>
+  {% set ch = md.chart %}
+  <svg class="mood-chart" viewBox="0 0 {{ ch.w }} {{ ch.h + 26 }}" role="img" aria-label="Index history">
+    <rect x="0" y="{{ ch.h * 0.76 }}" width="{{ ch.w }}" height="{{ ch.h * 0.24 }}" class="band-xfear"/>
+    <rect x="0" y="0" width="{{ ch.w }}" height="{{ ch.h * 0.24 }}" class="band-xgreed"/>
+    <line x1="0" x2="{{ ch.w }}" y1="{{ ch.h * 0.5 }}" y2="{{ ch.h * 0.5 }}" class="mood-mid"/>
+    <polyline points="{{ ch.points }}" class="mood-line" fill="none" stroke-width="2.5" stroke-linejoin="round"/>
+    {% for t in ch.ticks %}<text x="{{ t.x }}" y="{{ ch.h + 20 }}" text-anchor="middle" class="mood-axis">{{ t.label }}</text>{% endfor %}
+  </svg>
+</section>
+
+<section class="grid two section">
+  {# ---------- tested information: crash state ---------- #}
+  <div class="card">
+    <div class="section-head"><h2>Tested information: crash state</h2></div>
+    <p>Penny market 12 mo: <b class="{{ 'neg' if (md.mkt12 or 0) < 0 else 'pos' }}">{{ ('%+.0f'|format(md.mkt12 * 100)) ~ '%' if md.mkt12 is not none else '–' }}</b>
+      · crash state limit {{ '%.0f'|format(md.crash_limit * 100) }}%
+      · {% if md.crash %}<span class="badge ok">Crash state on</span>{% else %}<span class="badge soon">No crash state</span>{% endif %}</p>
+    <p class="small">This is Pennystock Tool's only fear gauge that passed testing on 25 years of data. When the typical sub-$5 stock has fallen more than 25% in a year, Tenbagger Screen signals have historically done best. The index above tells the mood of the whole market; the crash state tells whether the penny market is cheap by the tested measure.</p>
+  </div>
+  <div class="card">
+    <div class="section-head"><h2>Tenbagger Screen today</h2></div>
+    <p><b>{{ md.passed }}</b> companies meet the Tenbagger Screen conditions today.</p>
+    <p class="small">In times of fear there are usually more cheap, cash-generating companies, because prices fall faster than results. The Tenbagger Screen buys fear one company at a time: stocks near their one-year low and below book value. This has been tested on 25 years of data, unlike timing the whole market.</p>
+    <p class="small"><a href="/signals">Tenbagger Screen signals →</a></p>
+  </div>
+</section>
+{% if test %}
+{# ---------- study 18: test result ---------- #}
+<section class="card section">
+  <div class="section-head"><h2>Tested on 25 years of data: no buying edge</h2><span class="muted small">study 18, QuantConnect 2000–2025</span></div>
+  <p>The criterion was set before the test: the index is a useful timing gauge only if the market rose more in the year after <b>extreme fear</b> than after <b>extreme greed</b> in all three periods. That did not happen. In two of three periods greed was the better moment: a strong rise continued. The index is therefore <b>a mood gauge, not a buy signal</b>.</p>
+  <div class="table-wrap">
+    <table class="compact">
+      <thead><tr><th>Average return over the next 12 months</th><th>Period</th>{% for l in test.levels %}<th class="r">{{ l }}</th>{% endfor %}</tr></thead>
+      <tbody>
+      {% for name, period, vals in test.rows %}
+        <tr><td>{{ name }}</td><td>{{ period }}</td>
+          {% for v in vals %}<td class="r {{ 'pos' if v > 0 else 'neg' if v < 0 }}">{{ ('%+.1f'|format(v)) }}%</td>{% endfor %}</tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p class="small">Over 25 years the index was in extreme fear on {{ test.share.extreme_fear }}% of days and in extreme greed on {{ test.share.extreme_greed }}% of days (median {{ test.share.median }}), so the scale works. The tested fear gauge for the penny market is the crash state above.</p>
+</section>
+{% endif %}
+{% else %}
+<section class="card section"><p class="muted">The index has not been calculated yet. It is calculated in the morning run, or at once with <code>sudo pennystock-cli collect mood</code>.</p></section>
+{% endif %}
+{% endblock %}

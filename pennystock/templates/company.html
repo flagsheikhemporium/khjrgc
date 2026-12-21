@@ -1,0 +1,330 @@
+{% extends "app.html" %}
+{% block title %}{{ (d.m.ticker if d.m else none) or "Company" }} · Pennystock Tool{% endblock %}
+{% block content %}
+{% set m = d.m %}
+<div class="page-head">
+  <div>
+    <h1>{% if m and m.ticker %}{{ m.ticker }} · {% endif %}{{ (m.name if m else none) or d.info.name or 'Company' }}</h1>
+    <p>
+      {% if m and m.exchange %}{{ m.exchange }} · {% endif %}
+      {% if d.info.sic_desc %}{{ d.info.sic_desc|title }} · {% endif %}
+      CIK {{ d.cik }}
+      {% if m and not m.active %} · <span class="badge soon">No longer listed</span>{% endif %}
+      · <a href="{{ d.edgar_url }}" target="_blank" rel="noopener noreferrer">All filings at the SEC ↗</a>
+    </p>
+  </div>
+  <div class="head-actions">
+  <form method="post" action="/watchlist/{{ d.cik }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="back" value="/c/{{ d.cik }}{% if sel %}?s={{ sel.id }}{% endif %}">
+    <button type="submit" class="{{ 'btn-watch on' if is_watched else 'btn-watch' }}">{{ '★ On watchlist' if is_watched else '☆ Watch' }}</button>
+  </form>
+  {% if m %}
+    {% if m.red_flags %}<span class="badge fail">{{ m.red_flags }} red flags</span>
+    {% elif m.yellow_flags %}<span class="badge warn">{{ m.yellow_flags }} notes</span>
+    {% else %}<span class="badge ok">No risk flags</span>{% endif %}
+  {% endif %}
+  </div>
+</div>
+
+<nav class="tabs" aria-label="Company views">
+  <a href="/c/{{ d.cik }}" class="{{ 'active' if not sel }}">Overview</a>
+  {% for x in sigs %}
+    <a href="/c/{{ d.cik }}?s={{ x.id }}" class="{{ 'active' if sel and sel.id == x.id }}">Signal {{ x.signal_date|date }}{% if x.status in ('waiting', 'open') %} ●{% endif %}</a>
+  {% endfor %}
+</nav>
+
+{% if not sel %}
+<section class="card company-card">
+  <div class="section-head"><h2>Company</h2>
+    {% if d.website %}<a href="{{ d.website }}" target="_blank" rel="noopener noreferrer nofollow">{{ d.website.split('//')[-1].rstrip('/') }} ↗</a>{% endif %}</div>
+  {% if d.profile.description %}
+    <p class="description">{{ d.profile.description }}</p>
+    <p class="muted small">Source of the description: Massive.</p>
+  {% else %}
+    <p class="muted small">No description fetched yet. Descriptions are fetched every morning for signal, screen and watchlist companies. Add the company to the ⭐ watchlist and its description will be fetched the next morning.</p>
+  {% endif %}
+  <div class="facts">
+    {% if d.info.sic_desc or d.profile.sic_desc %}<div><span class="muted small">Industry</span>{{ (d.profile.sic_desc or d.info.sic_desc)|title }}</div>{% endif %}
+    {% if d.profile.employees %}<div><span class="muted small">Employees</span>{{ d.profile.employees|num }}</div>{% endif %}
+    {% if d.profile.list_date %}<div><span class="muted small">Listed</span>{{ d.profile.list_date|date }}</div>{% endif %}
+    {% if d.info.address %}<div><span class="muted small">Headquarters</span>{{ d.info.address }}</div>{% endif %}
+    {% if d.info.phone %}<div><span class="muted small">Phone</span>{{ d.info.phone }}</div>{% endif %}
+    {% if d.info.state %}<div><span class="muted small">Incorporated in</span>{{ d.info.state }}</div>{% endif %}
+    {% if d.info.fiscal_year_end %}<div><span class="muted small">Fiscal year ends</span>{{ d.info.fiscal_year_end[:2] }}-{{ d.info.fiscal_year_end[2:] }}</div>{% endif %}
+    {% if d.info.category %}<div><span class="muted small">SEC category</span>{{ d.info.category.replace('<br>', ' · ').replace('<br/>', ' · ') }}</div>{% endif %}
+    {% if d.info.former_names %}<div class="wide"><span class="muted small">Former names</span>{{ d.info.former_names }}</div>{% endif %}
+  </div>
+  {% if d.research %}
+  <div class="links research">
+    <span class="muted small">Research more:</span>
+    {% for label, url in d.research %}<a href="{{ url }}" target="_blank" rel="noopener noreferrer nofollow">{{ label }} ↗</a>{% endfor %}
+    {% if d.edgar_url %}<a href="{{ d.edgar_url }}" target="_blank" rel="noopener noreferrer">SEC EDGAR ↗</a>{% endif %}
+  </div>
+  {% endif %}
+</section>
+{% endif %}
+
+{% set has_live = intel and intel.tv %}
+<section class="card chart-card charts mode-own" data-charts>
+  <div class="chart-tabs" role="tablist" aria-label="Chart view">
+    <button type="button" class="chart-tab active" data-mode="own" role="tab">📈 Own chart and sell levels</button>
+    {% if has_live %}
+    <button type="button" class="chart-tab" data-mode="live" role="tab">🔴 Live (TradingView)</button>
+    <button type="button" class="chart-tab" data-mode="both" role="tab">⇆ Side by side</button>
+    <span class="chart-tabs-note muted small">The live chart loads only when you open it. <a class="term" href="/learn#delayed-data">About 15 min delay</a>.</span>
+    {% endif %}
+  </div>
+  <div class="chart-panes">
+  <div class="pane pane-own">
+  <div id="price-chart" class="chart" data-chart="price" data-range="260"
+       data-src="/api/c/{{ d.cik }}/chart{% if sel %}?s={{ sel.id }}{% endif %}">Loading chart…</div>
+  <div class="legend small muted">
+    <span class="dot green"></span> open-market insider buy
+    <span class="dot red"></span> share offering or warning 8-K
+    <span class="dot blue"></span> signal
+    {% if sel %}<span class="dot violet"></span> signal event · dashed lines: entry and sell levels 2×–32×{% endif %}
+    · <a class="term" href="/learn#ohlc">candlestick chart?</a>
+    {% set tv_t = (m.ticker if m and m.ticker else none) %}
+    {% if tv_t %}· <span class="muted">the own chart shows 2 years (free price data); longer history on the Live tab</span>{% endif %}
+  </div>
+  </div>
+  {% if has_live %}
+  <div class="pane pane-live">
+    {# Indicators: the choice is stored in the browser (localStorage) and loaded into every stock's chart.
+       The embedded TradingView chart does not remember choices itself, because it does not use your TradingView account. #}
+    <div class="tv-studies" role="group" aria-label="Live chart indicators">
+      <span class="muted small">Indicators (stay on for all stocks):</span>
+      <button type="button" class="tv-study" data-study="STD;RSI" aria-pressed="false" title="Relative strength index: above 70 overbought, below 30 oversold">RSI</button>
+      <button type="button" class="tv-study" data-study="STD;MACD" aria-pressed="false" title="Direction and strength of the trend as the gap between two moving averages">MACD</button>
+      <button type="button" class="tv-study" data-study="STD;SMA" aria-pressed="false" title="Moving average">MA</button>
+      <button type="button" class="tv-study" data-study="STD;EMA" aria-pressed="false" title="Exponential moving average: weights recent prices">EMA</button>
+      <button type="button" class="tv-study" data-study="STD;Bollinger_Bands" aria-pressed="false" title="Bollinger Bands: the usual range of the price">Bollinger</button>
+      <button type="button" class="tv-study" data-study="STD;Stochastic" aria-pressed="false" title="Stochastic oscillator: price relative to its recent range">Stochastic</button>
+      <button type="button" class="tv-study" data-study="STD;VWAP" aria-pressed="false" title="Volume-weighted average price">VWAP</button>
+      <button type="button" class="tv-study" data-study="STD;On_Balance_Volume" aria-pressed="false" title="On-balance volume: does volume build up on up days or down days">OBV</button>
+      <a class="small" href="/learn#indicators">How to read the indicators? →</a>
+      <button type="button" class="tv-expand" aria-pressed="false" title="Expand the chart to the whole browser window (Esc restores)">⛶ Full window</button>
+    </div>
+    {# No src attribute: app.js sets the address only when the user opens the tab (TradingView does not see
+       the stocks viewed unless the chart is opened). No referrer, restricted sandbox. #}
+    <iframe class="tv-frame" title="TradingView chart {{ intel.tv }}" data-symbol="{{ intel.tv }}"
+            referrerpolicy="no-referrer" sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox"></iframe>
+    <div class="legend small muted">TradingView · intraday price, own drawings and indicators · sell levels are shown in the own chart</div>
+  </div>
+  {% endif %}
+  </div>
+</section>
+
+{% include "_intel.html" %}
+
+{% if ov %}
+{% if ov.k10 %}
+<section class="card section">
+  <div class="section-head">
+    <h2>Tenbagger Screen conditions now</h2>
+    {% if ov.k10.signal %}<span class="badge ok">All conditions met</span>{% else %}<span class="badge soon">{{ ov.k10.fail|length }} conditions not met</span>{% endif %}
+  </div>
+  <p class="muted small">Today's situation under the same rules as signals. A signal is only created in the morning run, and a company can get one once a year. This is information, not a signal.</p>
+  <ul class="reasons">
+    {% for t in ov.k10.fail %}<li class="neg">{{ t }}</li>{% endfor %}
+    {% for t in ov.k10.ok %}<li>{{ t }}</li>{% endfor %}
+  </ul>
+</section>
+{% endif %}
+{% set an = ov %}
+{% include "_analysis.html" %}
+{% endif %}
+
+{% if sel %}
+{% set sn = sel.snap %}
+<section class="grid two section">
+  <div class="card">
+    <div class="section-head">
+      <h2>Signal {{ sel.signal_date|date }} <span class="muted small">· {% if sel.track == 'X' %}{{ '⭐ Top' if (sel.snap.ratio is not none and sel.snap.ratio < 0.5) else '🟢 Buy' }} · Tenbagger Screen{% else %}old research track {{ sel.track }}{% endif %}</span></h2>
+      <span class="badge {{ 'run' if sel.status in ('waiting', 'open') else 'ok' if (sel.ret_net or 0) > 0 else 'fail' }}">
+        {{ {'waiting': 'Waiting for entry', 'open': 'Open', 'closed': 'Closed', 'invalidated': 'Invalidated', 'archived': 'Archived'}.get(sel.status, sel.status) }}</span>
+    </div>
+    <div class="kpi-row">
+      <div><div class="kpi-label"><a class="term" href="/learn#signal-score">Score</a></div><div class="kpi-value">{{ sel.score }}<span class="muted small">/100 · {{ sel.grade }}</span></div></div>
+      <div><div class="kpi-label">Return {{ 'now' if sel.status in ('waiting', 'open') else '' }}</div>
+        <div class="kpi-value {{ 'pos' if (sel.ret_net or 0) > 0 else 'neg' if (sel.ret_net or 0) < 0 }}">{{ ((sel.ret_net or 0) * 100)|pct if sel.ret_net is not none else '–' }}</div></div>
+      <div><div class="kpi-label">Best / worst</div><div class="kpi-value small-kpi">{{ ((sel.max_gain or 0) * 100)|pct }} / {{ ((sel.max_dd or 0) * 100)|pct }}</div></div>
+    </div>
+    <table class="kv">
+      <tbody>
+        <tr><td>Price at signal time</td><td class="r">{{ sel.ref_price|price }}</td></tr>
+        <tr><td>Entry range</td><td class="r">{{ sel.entry_low|price }} – {{ sel.entry_high|price }}</td></tr>
+        <tr><td>Actual entry (simulated)</td><td class="r">{% if sel.entry_price %}{{ sel.entry_price|price }} · {{ sel.entry_date|date }}{% else %}open of the next trading day{% endif %}</td></tr>
+        {% if sel.stop_pct %}<tr><td><a class="term" href="/learn#stop-loss">Stop</a></td><td class="r neg">{{ sel.stop|price }} (−{{ (sel.stop_pct * 100)|round|int }}%)</td></tr>{% else %}<tr><td>Stop</td><td class="r muted">no stop (sell rule {{ sel.exit_rule or "A" }})</td></tr>{% endif %}
+        {% if sel.ladder %}
+        {% for l in sel.ladder %}<tr><td>Sell level {{ l.step }}/{{ sel.ladder|length }} · <b>{{ l.mult }}×</b><span class="sub">{{ l.action }}</span>{% if l.prob %}<span class="sub muted">{{ l.prob }}</span>{% endif %}</td><td class="r {{ 'pos' if l.date }}">{{ l.price|price }}{% if l.date %}<span class="sub">✓ {{ l.date|date }}</span>{% endif %}</td></tr>{% endfor %}
+        {% if sel.ladder and sel.ladder[0].prob %}<tr><td colspan="2" class="muted small">Probabilities: share of the 25-year test's {{ "⭐ Top" if (sel.snap.ratio is not none and sel.snap.ratio < 0.5) else "🟢 Buy" }} signals that reached the level (periods 2000–09 / 2010–20 / 2021–23; 5 years for the first two only). Measured on monthly closes, so slightly more often in reality. Simulated history, not a promise.</td></tr>{% endif %}
+        {% elif sel.t1 %}<tr><td>T1 (sell part)</td><td class="r pos">{{ sel.t1|price }} (+{{ ((sel.t1 / sel.ref_price - 1) * 100)|round|int }}%)</td></tr>{% endif %}
+        {% if sel.t2 %}<tr><td>T2</td><td class="r pos">{{ sel.t2|price }} (+{{ ((sel.t2 / sel.ref_price - 1) * 100)|round|int }}%)</td></tr>{% endif %}
+        <tr><td>Sell rule</td><td class="r">{{ sel.exit_rule or "A" }}</td></tr>
+        <tr><td>Time limit</td><td class="r">{{ (sel.hold_days ~ ' trading days') if sel.hold_days else 'no time limit: half is sold at every double (2×, 4×, 8×, 16×), the rest at 32×' }}</td></tr>
+        <tr><td>Market regime at signal time<span class="sub">{{ {'green': 'The small-cap index IWM is in an uptrend (above its 50 and 200-day averages).', 'neutral': 'No clear direction.', 'red': 'Small caps are falling: IWM below its averages or penny stocks −10% in a month. Does not block the signal: in testing the Tenbagger Screen worked best after crashes, but the price can still fall.'}.get(sel.regime, '') }}</span></td><td class="r">{{ {'green': '🟢 Risk on', 'neutral': '🟡 Neutral', 'red': '🔴 Risk off'}.get(sel.regime, sel.regime) }}{% if sel.track == 'A' %} · limit {{ sel.threshold }}{% endif %}</td></tr>
+        {% if sel.track == 'V' and sn.ratio is defined and sn.ratio is not none %}<tr><td>Market cap / NCAV</td><td class="r">{{ (sn.ratio * 100)|round|int }}% · NCAV {{ sn.metrics.ncav|usd }}</td></tr>{% endif %}
+        {% if sel.exit_reason %}<tr><td>Ended</td><td class="r">{{ event_label.get(sel.exit_reason, sel.exit_reason) }} · {{ sel.exit_date|date }}</td></tr>{% endif %}
+      </tbody>
+    </table>
+    <p class="muted small">Levels are calculated from the actual entry price. The return includes estimated costs ({{ ('%.1f'|format((sel.cost or 0) * 100)) }}%).</p>
+  </div>
+  <div class="card">
+    <h2>Reasons</h2>
+    <ul class="reasons">
+      {% for r in sn.reasons %}
+        <li><span class="pts {{ 'pos' if r.points > 0 else 'neg' }}">{{ '+' if r.points > 0 }}{{ r.points }}</span> {{ r.text }}</li>
+      {% endfor %}
+    </ul>
+    {% if sn.buyers %}
+    <h3 class="section">Buyers (30 days before the signal)</h3>
+    <ul class="reasons">
+      {% for b in sn.buyers %}
+        <li>{{ b.name }} <span class="muted">({{ b.role or '–' }})</span>: {{ b.shares|num }} shares, {{ b.value|usd }} · <a class="term" href="/learn#opportunistic">{{ kind_label.get(b.kind, b.kind) }}</a></li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+    {% if sn.activists %}
+    <h3 class="section"><a class="term" href="/learn#activist">13D filers</a></h3>
+    <ul class="reasons">
+      {% for a in sn.activists %}<li>{{ a.filed|date }} · {{ a.filers|join(', ') }}</li>{% endfor %}
+    </ul>
+    {% endif %}
+    <p class="muted small">The data was locked at signal time and does not change afterwards. ID: <code>{{ sel.hash[:16] }}</code></p>
+  </div>
+</section>
+
+{% set an = {"sec": sel.sec, "biz": sel.biz, "ta": sel.ta, "risk": sel.risk, "top": (sel.snap.ratio is not none and sel.snap.ratio < 0.5), "mode": "signal"} %}
+{% include "_analysis.html" %}
+
+<section class="grid two section">
+  <div class="card">
+    <h2>Events</h2>
+    <ul class="timeline">
+      {% for e in sel.events %}
+        <li><b>{{ e.date|date }}</b> · {{ event_label.get(e.kind, 'Signal created' if e.kind == 'created' else 'Confirmation' if e.kind == 'confirmation' else e.kind) }}{% if e.price %} · {{ e.price|price }}{% endif %}
+          {% if e.text and e.kind in ('created', 'confirmation', 'invalidated', 'archived', 'risk', 'double', 'ladder_done') %}<span class="sub">{{ e.text }}</span>{% endif %}</li>
+      {% endfor %}
+    </ul>
+  </div>
+  <div class="card" id="journal">
+    <h2>Trade journal</h2>
+    <p class="muted small">Record whether you took the trade and why. Later you can see whether your own decisions improved the result.</p>
+    <form method="post" action="/signals/{{ sel.id }}/journal" class="journal">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <label>Did you take the trade?</label>
+      <div class="radio-row">
+        <label><input type="radio" name="took" value="yes" {{ 'checked' if sel.journal and sel.journal.took == 1 }}> Yes</label>
+        <label><input type="radio" name="took" value="no" {{ 'checked' if sel.journal and sel.journal.took == 0 }}> No</label>
+      </div>
+      <label for="jprice">Your buying price ($)</label>
+      <input id="jprice" name="price" type="text" inputmode="decimal" value="{{ sel.journal.price if sel.journal and sel.journal.price is not none else '' }}">
+      <label for="jnote">Note: why did you take or skip it, what do you expect?</label>
+      <textarea id="jnote" name="note" rows="4" maxlength="2000">{{ sel.journal.note if sel.journal and sel.journal.note else '' }}</textarea>
+      <button type="submit">Save</button>
+    </form>
+  </div>
+</section>
+{% endif %}
+
+{% if m %}
+<section class="grid kpi">
+  <div class="card"><div class="kpi-label">Price</div><div class="kpi-value">{{ m.last_close|price }}</div>
+    <div class="kpi-note">close {{ m.last_close_date|date }}</div></div>
+  <div class="card"><div class="kpi-label"><a class="term" href="/learn#market-cap">Market cap</a></div><div class="kpi-value">{{ m.market_cap|usd }}</div>
+    <div class="kpi-note">{{ m.shares|num }} shares ({{ m.shares_date|date }})</div></div>
+  <div class="card"><div class="kpi-label"><a class="term" href="/learn#dilution">Dilution 12 mo</a></div>
+    <div class="kpi-value {{ 'neg' if m.dilution_pct and m.dilution_pct > 25 }}">{{ m.dilution_pct|pct }}</div>
+    <div class="kpi-note">a year ago {{ m.shares_prev|num }} shares</div></div>
+  <div class="card"><div class="kpi-label"><a class="term" href="/learn#burn-rate">Cash runway</a></div>
+    <div class="kpi-value {{ 'neg' if m.runway_months is not none and m.runway_months < 12 }}">{% if m.runway_months is not none %}{{ m.runway_months|int }} mo{% elif m.op_cf_ttm and m.op_cf_ttm > 0 %}<span class="pos">no cash burn</span>{% else %}–{% endif %}</div>
+    <div class="kpi-note">cash {{ m.cash|usd }} ({{ m.cash_date|date }})</div></div>
+</section>
+
+<section class="grid two">
+  <div class="card">
+    <h2>Risk flags</h2>
+    {% if m.flag_list %}
+      {% for f in m.flag_list %}
+        <div class="flag-row">
+          <span class="badge {{ 'fail' if f.severity == 'red' else 'warn' if f.severity == 'yellow' else 'soon' }}">{{ f.title }}</span>
+          <span class="small">{{ f.text }}{% if f.date %} · {{ f.date|date }}{% endif %}
+            {% if f.url %}· <a href="{{ f.url }}" target="_blank" rel="noopener noreferrer">filing ↗</a>{% endif %}
+            · <a class="term" href="/learn#{{ f.anchor }}">what does this mean?</a></span>
+        </div>
+      {% endfor %}
+    {% else %}
+      <p class="muted">No risk flags. The company is not diluting, has no recent share offerings, and there are no warnings in its reports.</p>
+    {% endif %}
+  </div>
+  <div class="card">
+    <h2>Financials (12 mo)</h2>
+    <table class="kv">
+      <tbody>
+        <tr><td>Revenue</td><td class="r">{{ m.revenue_ttm|usd }}</td></tr>
+        <tr><td>Net income</td><td class="r {{ 'neg' if m.net_income_ttm and m.net_income_ttm < 0 else 'pos' if m.net_income_ttm }}">{{ m.net_income_ttm|usd }}</td></tr>
+        <tr><td>Operating cash flow</td><td class="r {{ 'neg' if m.op_cf_ttm and m.op_cf_ttm < 0 else 'pos' if m.op_cf_ttm }}">{{ m.op_cf_ttm|usd }}</td></tr>
+        <tr><td>Cash</td><td class="r">{{ m.cash|usd }}</td></tr>
+        <tr><td>Total assets</td><td class="r">{{ m.assets|usd }}</td></tr>
+        <tr><td>Total liabilities</td><td class="r">{{ m.liabilities|usd }}</td></tr>
+        <tr><td>Equity</td><td class="r {{ 'neg' if m.equity and m.equity < 0 }}">{{ m.equity|usd }}</td></tr>
+      </tbody>
+    </table>
+    <p class="muted small">Source: the company's 10-K and 10-Q reports (SEC XBRL). Losses are shown as negative.</p>
+  </div>
+</section>
+{% endif %}
+
+<section class="section">
+  <div class="section-head"><h2>Open-market insider trades</h2>
+    <span class="muted small"><a class="term" href="/learn#transaction-codes">P = buy, S = sale</a></span></div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Date</th><th>Who</th><th>Type</th><th class="r">Shares</th><th class="r">Price</th><th class="r">Value</th><th>Source</th></tr></thead>
+      <tbody>
+      {% for t in d.trades %}
+        <tr>
+          <td>{{ t.tx_date|date }}</td>
+          <td class="wrap">{{ t.owner_name or '–' }}<span class="sub">{{ t.role }}</span></td>
+          <td>{% if t.tx_code == 'P' %}<span class="badge ok">Buy</span>{% else %}<span class="badge fail">Sale</span>{% endif %}</td>
+          <td class="r">{{ t.shares|num }}</td>
+          <td class="r">{{ t.price|price }}</td>
+          <td class="r">{{ t.value|usd }}</td>
+          <td><a href="{{ t.url }}" target="_blank" rel="noopener noreferrer">Form 4 ↗</a></td>
+        </tr>
+      {% else %}
+        <tr><td colspan="7" class="empty">No open-market insider trades in 2 years.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="section">
+  <div class="section-head"><h2>Latest SEC filings</h2>
+    <span class="muted small"><a class="term" href="/learn#8k">what do the 8-K items mean?</a></span></div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Date</th><th>Form</th><th>Content</th><th>Source</th></tr></thead>
+      <tbody>
+      {% for f in d.filings %}
+        <tr>
+          <td>{{ f.filed|date }}</td>
+          <td><b>{{ f.form }}</b>{% if f.form|form_name %}<span class="sub">{{ f.form|form_name }}</span>{% endif %}</td>
+          <td class="wrap">{% for code, name in f.item_list %}<span class="badge {{ 'fail' if code in ('3.01', '3.02', '4.02', '1.03') else 'warn' if code in ('4.01', '5.03', '2.03') else 'soon' }}">{{ code }} {{ name }}</span> {% endfor %}</td>
+          <td><a href="{{ f.url }}" target="_blank" rel="noopener noreferrer">Open ↗</a></td>
+        </tr>
+      {% else %}
+        <tr><td colspan="4" class="empty">No filings fetched yet.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<div class="explain warn section">
+  <strong>Not investment advice.</strong> This page gathers public information for study and tracking. Figures are based on the company's own reports, which may be delayed or contain errors.
+</div>
+{% endblock %}

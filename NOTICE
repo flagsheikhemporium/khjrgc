@@ -1,0 +1,8 @@
+Pennystock Tool with Signals includes third-party software:
+
+TradingView Lightweight Charts(TM)
+Copyright (c) TradingView, Inc. https://www.tradingview.com/
+Licensed under the Apache License, Version 2.0.
+File: pennystock/static/vendor/lightweight-charts.js
+Licence: pennystock/static/vendor/LICENSE-lightweight-charts.txt
+The attribution link to TradingView in the user interface must be kept.

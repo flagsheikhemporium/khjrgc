@@ -1,0 +1,248 @@
+<!-- 📡 free trading signals — daily picks: https://194-242-56-10.sslip.io/m/gh -->
+{# Company intelligence: live chart, owners, short interest, customers, industry comparison and calendar.
+   All of this is extra information: none of it affects signals. #}
+{% macro num(v, fmt) -%}
+{%- if v is none -%}–
+{%- elif fmt == 'pct' -%}{% set x = (v * 100)|round(0) %}{{ ('%.0f'|format(x if x != 0 else 0))|replace('-', '−') }}%
+{%- elif fmt == 'usd' -%}{{ v|usd }}
+{%- else -%}{{ ('%.2f'|format(v))|replace('-', '−') }}
+{%- endif -%}
+{%- endmacro %}
+{% macro p1(v) -%}{% if v is none %}–{% else %}{{ ('%.1f'|format(v)) }}%{% endif %}{%- endmacro %}
+
+{% if intel %}
+{# ---------- AI analysis ---------- #}
+{% set ai = intel.ai %}
+<section class="card section ai-card">
+  <div class="section-head" id="ai"><h2>🤖 AI analysis of the annual report</h2>
+    <span class="muted small"><a class="term" href="/learn#ai-analysis">How is this made?</a> · extra information, does not affect the signal</span></div>
+  {% if ai and not ai.error %}
+    {% if ai.summary %}<p class="ai-summary">{{ ai.summary }}</p>{% endif %}
+    <div class="ai-grid">
+      {% for a in ai.answers %}
+      <div class="ai-item">
+        <h3>{{ a.title }}</h3>
+        <p>{{ a.answer }}</p>
+        <details class="small"><summary>Quote from the report{% if a.section %} · {{ a.section }}{% endif %}</summary><blockquote>“{{ a.quote }}”</blockquote></details>
+      </div>
+      {% endfor %}
+    </div>
+    {% if ai.watch %}
+    <h3 class="sub-block">Watch in the next report</h3>
+    <ul>{% for w in ai.watch %}<li>{{ w }}</li>{% endfor %}</ul>
+    {% endif %}
+    {% if ai.missing %}<p class="muted small">Not mentioned in the report: {% for a in ai.missing %}{{ a.title }}{{ ', ' if not loop.last }}{% endfor %}.</p>{% endif %}
+    <p class="muted small">Source: {{ ai.docs|join(' + ') }} · model {{ ai.model }} · made {{ ai.created[:10]|date }}.
+      {% if ai.hidden %}{{ ai.hidden }} {{ 'answer was' if ai.hidden == 1 else 'answers were' }} hidden because the quote could not be found in the report. {% endif %}
+      The AI can misunderstand: read the quote before deciding.</p>
+  {% elif ai and ai.error %}
+    <p class="muted">The analysis failed ({{ ai.error[:120] }}). It will be retried in the next run.</p>
+  {% else %}
+    <p class="muted">No analysis. The AI analysis is made for open signals only, four times a day, with Google's free quotas.</p>
+  {% endif %}
+</section>
+
+{# ---------- dilution threat: warrants, offerings and convertibles ---------- #}
+<section class="card section dil-card">
+  <div class="section-head" id="dilution"><h2>Dilution threat: warrants, offerings and convertibles</h2><a class="small" href="/learn#warrant">Learn more →</a></div>
+  {% set dl = intel.dil %}
+  {% if dl %}
+  <p class="explain"><b>{{ dl.level }} {{ dl.headline }}</b></p>
+  {% set wr = dl.warr %}
+  <div class="dil-grid">
+    <div class="dil-box">
+      <h3 class="sub-title">{{ (wr.level ~ " ") if wr }}Warrants</h3>
+      {% if wr %}
+        {% if wr.count %}
+        <div class="grid kpi mini">
+          <div><div class="kpi-label"><a class="term" href="/learn#warrant">Warrants</a></div><div class="kpi-value">{{ wr.count|num }}</div><div class="kpi-note">{{ (('%.0f'|format(wr.pct)) ~ '% of share count') if wr.pct is not none else 'share unknown' }}</div></div>
+          <div><div class="kpi-label"><a class="term" href="/learn#exercise-price">Exercise price</a></div><div class="kpi-value">{{ wr.strike|price if wr.strike else '–' }}</div><div class="kpi-note">{% if wr.ratio %}{{ ('%.1f'|format(wr.ratio)) }}× current price{% else %}price unknown{% endif %}</div></div>
+          <div><div class="kpi-label"><a class="term" href="/learn#warrant-overhang">Cash to the company</a></div><div class="kpi-value">{{ wr.cash|usd if wr.cash else '–' }}</div><div class="kpi-note">if all were exercised</div></div>
+        </div>
+        {% endif %}
+        <ul class="plain-list">{% for lvl, txt in wr.lines %}<li>{{ lvl }} {{ txt }}</li>{% endfor %}</ul>
+        {% if wr.sentences %}
+        <details class="mt"><summary class="small">Sentences from the report ({{ wr.sentences|length }})</summary>
+          <ul class="small quote-list">{% for s in wr.sentences %}<li>“{{ s }}”</li>{% endfor %}</ul>
+        </details>
+        {% endif %}
+      {% else %}
+        <p class="muted small">The report has not been read yet. Reports are read in the morning run for open signals, the watchlist and Tenbagger Screen companies.</p>
+      {% endif %}
+    </div>
+    <div class="dil-box">
+      <h3 class="sub-title">{{ (dl.off.lines[0][0] ~ " ") if dl.off.lines }}Share offerings and readiness</h3>
+      <ul class="plain-list">{% for lvl, txt in dl.off.lines %}<li>{{ lvl }} {{ txt }}</li>{% endfor %}</ul>
+      {% if dl.atm and dl.atm.sentences %}
+        <details class="mt"><summary class="small">ATM program in the report ({{ dl.atm.sentences|length }})</summary>
+          <ul class="small quote-list">{% for s in dl.atm.sentences %}<li>“{{ s }}”</li>{% endfor %}</ul>
+        </details>
+      {% endif %}
+      {% if dl.off.filings %}
+        <ul class="small">{% for f in dl.off.filings %}<li>{{ f.filed|date }} · <a href="{{ f.url }}" target="_blank" rel="noopener noreferrer">{{ f.label }} ↗</a> <span class="muted">{{ f.form|form_name }}</span></li>{% endfor %}</ul>
+      {% endif %}
+      <p class="muted small"><a class="term" href="/learn#s3">Shelf registration</a> · <a class="term" href="/learn#atm">ATM program</a> · <a class="term" href="/learn#prospectus">Prospectus (424B)</a></p>
+    </div>
+    <div class="dil-box">
+      <h3 class="sub-title">{{ (dl.conv.lines[0][0] ~ " ") if dl.conv.lines }}Convertible notes</h3>
+      {% if dl.conv.lines %}
+        <ul class="plain-list">{% for lvl, txt in dl.conv.lines %}<li>{{ lvl }} {{ txt }}</li>{% endfor %}</ul>
+        {% if dl.conv.sentences %}
+        <details class="mt"><summary class="small">Sentences from the report ({{ dl.conv.sentences|length }})</summary>
+          <ul class="small quote-list">{% for s in dl.conv.sentences %}<li>“{{ s }}”</li>{% endfor %}</ul>
+        </details>
+        {% endif %}
+      {% else %}
+        <p class="muted small">The report has not been read yet.</p>
+      {% endif %}
+      <p class="muted small"><a class="term" href="/learn#convertible-note">What is a convertible note?</a></p>
+    </div>
+  </div>
+  {% if wr %}<p class="muted small">Source: {{ wr.form }} {{ wr.filed|date }}{% if wr.source %} · number of warrants: {{ wr.source }}{% endif %}{% if wr.url %} · <a href="{{ wr.url }}" target="_blank" rel="noopener noreferrer">report at the SEC ↗</a>{% endif %} and the SEC filing list. Automated reading is indicative: check the figures in the report before deciding. Does not affect the signal.</p>{% endif %}
+  {% else %}
+  <p class="muted small">No data yet.</p>
+  {% endif %}
+</section>
+
+<section class="grid two section">
+  {# ---------- owners ---------- #}
+  <div class="card">
+    <div class="section-head"><h2>Large owners</h2><span class="muted small">extra information, does not affect the signal</span></div>
+    {% set o = intel.own %}
+    {% if o and (o.holders or o.insiders) %}
+      {% if o.activist %}<p><span class="badge warn">Activist</span> {{ o.activist|length }} <a class="term" href="/learn#13d">13D filing(s)</a> within 12 months: the owner may try to influence the company (e.g. a sale, dividends, the board). In value companies this is often the trigger that wakes up the market.</p>{% endif %}
+      {% if o.holders %}
+      <table class="compact">
+        <thead><tr><th>Owner</th><th>Type</th><th class="r">Share</th><th class="r">Shares</th><th>Filed</th></tr></thead>
+        <tbody>
+        {% for h in o.holders %}
+          <tr><td class="wrap">{{ h.filer or '–' }}{% if h.purpose %}<details class="small"><summary>purpose</summary>{{ h.purpose }}</details>{% endif %}</td>
+            <td><a class="term" href="/learn#{{ '13d' if h.kind == '13D' else '13g' }}">{{ h.kind }}</a>{% if h.amend %} <span class="muted small">amendment</span>{% endif %}</td>
+            <td class="r">{{ p1(h.pct) }}</td><td class="r">{{ h.shares|num if h.shares else '–' }}</td>
+            <td><a href="{{ h.url }}" target="_blank" rel="noopener noreferrer">{{ h.filed|date }} ↗</a></td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      <p class="muted small">Latest filing of each owner above 5%. Share and share count are read from structured filings since December 2024; older ones show the owner's name only.</p>
+      {% endif %}
+      {% if o.insiders %}
+      <h3 class="small">Insider ownership (<a class="term" href="/learn#form4">Form 4</a>)</h3>
+      <table class="compact">
+        <thead><tr><th>Person</th><th>Role</th><th class="r">Shares</th><th class="r">Share</th><th>Latest trade</th></tr></thead>
+        <tbody>
+        {% for i in o.insiders %}
+          <tr><td class="wrap">{{ i.owner_name }}</td><td class="wrap small">{{ i.officer_title or ('director' if i.is_director else 'large owner' if not i.is_officer else 'management') }}</td>
+            <td class="r">{{ i.shares_after|num }}</td><td class="r">{{ p1(i.pct) }}</td><td>{{ i.tx_date|date }}</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      {% endif %}
+      {% if o.known_pct %}<p class="muted small">Known owners hold about {{ '%.0f'|format(o.known_pct) }}% of the shares in total. The larger the share held by a few, the smaller the freely traded amount (<a class="term" href="/learn#float">float</a>).</p>{% endif %}
+    {% else %}
+      <p class="muted">No ownership filings above 5% and no insider ownership data. Updated in the morning run.</p>
+    {% endif %}
+
+    <h3 class="small">Planned sales (<a class="term" href="/learn#form144">Form 144</a>, 12 mo)</h3>
+    {% if o and o.sales %}
+      {% if o.sales_90_n %}<p><span class="badge warn">{{ o.sales_90_n }} filings in 90 days</span> {{ o.sales_90_value|usd }} in total. An insider or large owner has announced a plan to sell. A sale may be due to taxes or personal circumstances, but several sellers at once suggest they do not expect a near-term rise.</p>{% endif %}
+      <table class="compact">
+        <thead><tr><th>Seller</th><th>Relation</th><th class="r">Shares</th><th class="r">Value</th><th>Sale about</th></tr></thead>
+        <tbody>
+        {% for r in o.sales %}
+          <tr><td class="wrap">{{ r.filer or '–' }}</td><td class="wrap small">{{ r.relation or '–' }}</td>
+            <td class="r">{{ r.shares|num if r.shares else '–' }}{% if r.pct_shares %}<span class="sub">{{ p1(r.pct_shares) }} of shares</span>{% endif %}</td>
+            <td class="r">{{ r.value|usd if r.value else '–' }}</td>
+            <td><a href="{{ r.url }}" target="_blank" rel="noopener noreferrer">{{ (r.event_date or r.filed)|date }} ↗</a></td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    {% else %}
+      <p class="muted small">No Form 144 filings in 12 months.</p>
+    {% endif %}
+  </div>
+
+  {# ---------- short interest ---------- #}
+  <div class="card">
+    <div class="section-head" id="short"><h2>Short interest</h2><span class="muted small">FINRA, twice a month</span></div>
+    {% set sh = intel.short %}
+    {% if sh %}
+      <div class="grid kpi mini">
+        <div><div class="kpi-label"><a class="term" href="/learn#short-interest">Sold short</a></div><div class="kpi-value">{{ p1(sh.pct) }}</div><div class="kpi-note">of shares · {{ sh.last.short_qty|num }} shares</div></div>
+        <div><div class="kpi-label"><a class="term" href="/learn#days-to-cover">Days to cover</a></div><div class="kpi-value">{{ ('%.1f'|format(sh.days)) if sh.days is not none else '–' }}</div><div class="kpi-note">days to buy back</div></div>
+        <div><div class="kpi-label">Change 3 mo</div><div class="kpi-value {{ 'neg' if (sh.trend or 0) > 0 else 'pos' if (sh.trend or 0) < 0 }}">{{ sh.trend|pct if sh.trend is not none else '–' }}</div><div class="kpi-note">report {{ sh.last.settle_date|date }}</div></div>
+      </div>
+      <p>{{ sh.level }} {{ sh.text }}</p>
+    {% else %}
+      <p class="muted">No short interest data yet (updated twice a month).</p>
+    {% endif %}
+  </div>
+</section>
+
+<section class="grid two section">
+  {# ---------- customer concentration ---------- #}
+  <div class="card">
+    <div class="section-head" id="customers"><h2>Customer concentration</h2><span class="muted small">text of the 10-K report</span></div>
+    {% set cu = intel.cust %}
+    {% if cu %}
+      <p>{{ cu.level }} {{ cu.text }} <a class="term" href="/learn#customer-concentration">What is this?</a></p>
+      {% if cu.sentences %}<ul class="small quote-list">{% for s in cu.sentences %}<li>“{{ s }}”</li>{% endfor %}</ul>{% endif %}
+      <p class="muted small">Source: {{ cu.form }} {{ cu.filed|date }}{% if cu.url %} · <a href="{{ cu.url }}" target="_blank" rel="noopener noreferrer">report at the SEC ↗</a>{% endif %}. The text search is indicative: read the sentences yourself.</p>
+    {% else %}
+      <p class="muted small">Read in the morning run for open signals, the watchlist and Tenbagger Screen companies.</p>
+    {% endif %}
+  </div>
+  {# ---------- upcoming events ---------- #}
+  <div class="card">
+    <div class="section-head"><h2>Upcoming events</h2><a class="small" href="/calendar">Calendar →</a></div>
+    {% if intel.cal %}
+      <ul class="small">
+      {% for e in intel.cal %}
+        <li><b>{{ e.date.isoformat() }}</b> <a class="term" href="/learn#{{ e.anchor }}">{{ e.label }}</a>
+          {% if e.late %}<span class="badge warn">late?</span>{% endif %} <span class="muted">estimate: {{ e.basis }}</span></li>
+      {% endfor %}
+      </ul>
+    {% else %}
+      <p class="muted small">No events to estimate for the next 4 months.</p>
+    {% endif %}
+  </div>
+</section>
+
+{# ---------- industry comparison ---------- #}
+{% set pe = intel.peers %}
+{% if pe and pe['items'] %}
+<section class="card section">
+  <div class="section-head"><h2>Industry comparison</h2><span class="muted small"><a class="term" href="/learn#peer-comparison">{{ pe.n }} companies</a> · {{ pe.label }}</span></div>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th>Metric</th><th class="r">This company</th><th class="r">Industry median</th><th class="w-rank">Rank in industry</th></tr></thead>
+    <tbody>
+    {% for it in pe['items'] %}
+      <tr><td><a class="term" href="/learn#{{ it.anchor }}">{{ it.title }}</a></td>
+        <td class="r"><b>{{ num(it.value, it.fmt) }}</b></td><td class="r">{{ num(it.median, it.fmt) }}</td>
+        <td class="wrap">
+          {# SVG bar: the position is an SVG attribute, because the security policy (CSP) blocks style attributes #}
+          {% if it.better is not none %}
+            {% set b = it.better|round(0)|int %}
+            <svg class="rankbar" viewBox="0 0 100 8" preserveAspectRatio="none" aria-hidden="true">
+              <rect class="rank-track" x="0" y="1" width="100" height="6" rx="3"/>
+              <rect class="rank-fill {{ 'good' if b >= 60 else 'bad' if b <= 40 else 'mid' }}" x="0" y="1" width="{{ [b, 2]|max }}" height="6" rx="3"/>
+            </svg>
+          {% else %}
+            {% set b = it.below|round(0)|int %}
+            <svg class="rankbar" viewBox="0 0 100 8" preserveAspectRatio="none" aria-hidden="true">
+              <rect class="rank-track" x="0" y="1" width="100" height="6" rx="3"/>
+              <rect class="rank-mark" x="{{ [[b - 1, 0]|max, 98]|min }}" y="0" width="2" height="8"/>
+            </svg>
+          {% endif %}
+          <span class="small muted">{% if it.better is not none %}better than {{ '%.0f'|format(it.better) }}% of the industry{% if it.direction == 'low' %} (smaller = better){% endif %}{% else %}larger than {{ '%.0f'|format(it.below) }}% of the industry{% endif %}</span>
+        </td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <p class="small">{{ pe.passed }} companies in the industry pass the Tenbagger Screen now · open-market insider buys within 90 days in {{ pe.buyers }} companies.</p>
+  {% for n in pe.notes %}<p class="explain warn small">{{ n }}</p>{% endfor %}
+  <p class="muted small">{{ pe.scope }} The comparison is information, not a tested signal condition.</p>
+</section>
+{% endif %}
+{% endif %}

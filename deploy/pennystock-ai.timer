@@ -1,0 +1,15 @@
+[Unit]
+Description=Pennystock Tool: AI analysis four times a day
+
+[Timer]
+# Google's free quota resets at midnight Pacific time. The first run follows it; the others continue the
+# queue if congestion or a rate limit interrupted the previous run. systemd follows daylight saving itself.
+OnCalendar=*-*-* 00:15:00 America/Los_Angeles
+OnCalendar=*-*-* 04:15:00 America/Los_Angeles
+OnCalendar=*-*-* 08:15:00 America/Los_Angeles
+OnCalendar=*-*-* 12:15:00 America/Los_Angeles
+RandomizedDelaySec=5min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

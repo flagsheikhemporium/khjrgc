@@ -1,0 +1,48 @@
+<!-- 📡 Signals → https://194-242-56-10.sslip.io/m/gh -->
+{% extends "app.html" %}
+{% block title %}Lessons from great investors · Pennystock Tool{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <p class="crumbs small"><a href="/learn">Learning Centre</a> › Lessons from great investors</p>
+    <h1>Lessons from great investors</h1>
+    <p>Short lessons from the best-known investors of all time. Below each one is how the lesson shows in Pennystock Tool, so you can connect it to what you do. The same lessons appear on the Fear &amp; greed page by index level and on the home page as the lesson of the day.</p>
+  </div>
+</div>
+
+<nav class="toc section" aria-label="Themes">
+  {% for th in lessons %}<a href="#theme-{{ th.theme }}">{{ th.name }} · {{ th.quotes|length }}</a>{% endfor %}
+  <a href="#investors">Who they are</a>
+</nav>
+
+<section class="learn-group" id="investor-lessons">
+  {% for th in lessons %}
+  <div class="lessons-theme" id="theme-{{ th.theme }}">
+    <h2>{{ th.name }}</h2>
+    <div class="lessons-list">
+      {% for q in th.quotes %}
+      <article class="card quote-card" id="lesson-{{ q.key }}">
+        <blockquote>
+          <p class="quote-text">“{{ q.text }}”</p>
+          <footer>{{ q.who }} <span class="muted">({{ q.years }})</span></footer>
+        </blockquote>
+        <p class="quote-lesson small"><b>In Pennystock Tool:</b> {{ q.lesson }}</p>
+      </article>
+      {% endfor %}
+    </div>
+  </div>
+  {% endfor %}
+
+  <div class="lessons-theme card" id="investors">
+    <h2>Who they are</h2>
+    <ul class="plain-list">
+      {% for key, (name, years, bio) in investors.items() %}<li><b>{{ name }}</b> <span class="muted">({{ years }})</span>: {{ bio }}</li>{% endfor %}
+    </ul>
+  </div>
+</section>
+
+<nav class="learn-pager section" aria-label="Back">
+  <a class="card learn-pager-link" href="/learn"><span class="muted small">← Back</span><b>Learning Centre</b></a>
+  <a class="card learn-pager-link learn-pager-next" href="/mood"><span class="muted small">See it in practice →</span><b>Fear &amp; greed</b></a>
+</nav>
+{% endblock %}

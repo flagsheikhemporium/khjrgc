@@ -1,0 +1,46 @@
+<!-- 📡 Signals → https://194-242-56-10.sslip.io/m/gh -->
+{% extends "app.html" %}
+{% block title %}Calendar · Pennystock Tool{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>📅 Calendar</h1>
+  <p>Upcoming reports and shareholder meetings of the {{ cal.n_companies }} companies with open signals or on the watchlist for the next 4 months.
+  The date is an <b>estimate</b>: companies usually report at the same time every year, so the estimate is last year's filing date + 52 weeks.
+  On Mondays the events of the next two weeks are also sent as a notification.</p>
+  <p class="small"><a class="term" href="/learn#report-calendar">Why do report dates matter?</a> · <a class="term" href="/learn#earnings-release">Earnings release</a> · <a class="term" href="/learn#shareholder-meeting">Shareholder meeting</a></p></div></div>
+
+{% if cal.late %}
+<section class="card section">
+  <div class="section-head"><h2>Late?</h2><span class="badge warn">{{ cal.late|length }}</span></div>
+  <p class="small muted">The estimated date passed over a week ago and no filing has arrived. A late report can be a sign of trouble (audit, financing), but often the company has simply changed its schedule. A notice of late filing (NT 10-K/10-Q) shows in the company's risk flags.</p>
+  <table class="compact">
+    <thead><tr><th>Company</th><th>Event</th><th>Expected</th><th>Basis</th></tr></thead>
+    <tbody>
+    {% for e in cal.late %}
+      <tr><td><a href="/c/{{ e.cik }}"><span class="ticker">{{ e.ticker or e.cik }}</span></a> <span class="sub">{{ (e.name or '')[:40] }}</span></td>
+        <td><a class="term" href="/learn#{{ e.anchor }}">{{ e.label }}</a></td><td>{{ e.date.isoformat()[5:] }}{{ e.date.year }}</td><td class="muted small">{{ e.basis }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endif %}
+
+{% for monday, evs in cal.weeks %}
+<section class="card section">
+  <div class="section-head"><h2>Week {{ monday.isocalendar()[1] }}</h2><span class="muted small">from {{ monday.isoformat() }} · {{ evs|length }} events</span></div>
+  <table class="compact">
+    <thead><tr><th class="w-date">Date</th><th>Company</th><th>Event</th><th>List</th><th>Basis</th></tr></thead>
+    <tbody>
+    {% for e in evs %}
+      <tr><td><b>{{ ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'][e.date.weekday()] }} {{ e.date.isoformat()[5:] }}</b></td>
+        <td><a href="/c/{{ e.cik }}"><span class="ticker">{{ e.ticker or e.cik }}</span></a> <span class="sub">{{ (e.name or '')[:40] }}</span></td>
+        <td><a class="term" href="/learn#{{ e.anchor }}">{{ e.label }}</a></td>
+        <td>{% if 'signal' in e.src %}<span class="badge ok">Signal</span>{% endif %}{% if 'watch' in e.src %} <span class="badge soon">★ Watchlist</span>{% endif %}</td>
+        <td class="muted small">{{ e.basis }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% else %}
+<div class="card section empty">No events to estimate. The calendar fills up once companies have at least a year of filing history.</div>
+{% endfor %}
+{% endblock %}

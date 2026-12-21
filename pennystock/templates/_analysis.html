@@ -1,0 +1,111 @@
+<!-- 📡 Signals → https://194-242-56-10.sslip.io/m/gh -->
+{# Analysis sections (SEC background, business, technical picture). Variable an = {sec, biz, ta, top, mode}. #}
+{% if an.risk %}
+<section class="card section">
+  <div class="section-head">
+    <h2>Bankruptcy risk</h2>
+    <span class="badge {{ 'fail' if an.risk.level == 'red' else 'warn' if an.risk.level == 'yellow' else 'ok' }}">{{ an.risk.label }}</span>
+  </div>
+  <p class="muted small"><b>Extra information, does not affect the signal.</b> Estimates how likely the company is to die (bankruptcy or delisting) within 2 years. Based on the 25-year test (study 16), using only signs that predicted death in every period. Figures are from the current financial statements.</p>
+  {% if an.risk.signs %}
+  <div class="table-wrap"><table><tbody>
+    {% for mark, title, text in an.risk.signs %}<tr><td>{{ mark }}</td><td class="wrap"><b>{{ title }}</b><span class="sub">{{ text }}</span></td></tr>{% endfor %}
+  </tbody></table></div>
+  {% else %}
+  <p>🟢 The company shows none of the signs that predicted bankruptcy in testing. That guarantees nothing, but the base risk is small.</p>
+  {% endif %}
+  {% if an.risk.z is not none %}<p class="muted small">Altman Z'' score {{ '%.1f'|format(an.risk.z) }} ({{ an.risk.zone }}). Below 1.1 = distress zone, above 2.6 = safe. The distress zone is common in penny stocks and did not predict poor returns on its own.</p>{% endif %}
+  <p class="muted small">{{ an.risk.base }}</p>
+</section>
+{% endif %}
+{% if an.sec %}
+<section class="card section">
+  <div class="section-head">
+    <h2>SEC background: what the filings tell</h2>
+    <span class="muted small">since {{ an.sec.since|date }} · 🔴 {{ an.sec.counts["🔴"] }} · 🟡 {{ an.sec.counts["🟡"] }} · 🟢 {{ an.sec.counts["🟢"] }}</span>
+  </div>
+  <p class="muted small"><b>Extra information, does not affect the signal.</b> The system goes through the company's SEC filings and insider trades {{ 'from 12 months before the signal onwards' if an.mode == 'signal' else 'from the last 12 months' }}. The screen looks at figures only, so this tells <b>why</b> the price may be low. 🔴 serious, check before doing anything · 🟡 take note · 🟢 positive · ℹ️ information.</p>
+  {% if an.sec.findings %}
+  <div class="table-wrap">
+    <table>
+      <tbody>
+      {% for f in an.sec.findings %}
+        <tr>
+          <td>{{ f.mark }}</td>
+          <td class="wrap"><b>{{ f.title }}</b>{% if f.after %} <span class="badge soon">after the signal</span>{% endif %}<span class="sub">{{ f.text }}</span>
+            {% if f.links %}<span class="sub">{% for label, url in f.links %}<a href="{{ url }}" target="_blank" rel="noopener noreferrer">{{ label }} ↗</a>{{ " · " if not loop.last }}{% endfor %}</span>{% endif %}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p>🟢 Nothing to note in 12 months of filings.</p>
+  {% endif %}
+  {% if an.sec.checklist %}
+  <h3 class="section">Check yourself before buying</h3>
+  <ol class="reasons">
+    {% for text, url in an.sec.checklist %}<li><a href="{{ url }}" target="_blank" rel="noopener noreferrer">{{ text }} ↗</a></li>{% endfor %}
+  </ol>
+  {% endif %}
+</section>
+{% endif %}
+
+{% if an.biz %}
+<section class="card section">
+  <div class="section-head"><h2>Business analysis</h2><span class="muted small">fiscal years from SEC reports</span></div>
+  <p class="muted small"><b>Extra information, does not affect the signal.</b> Figures are from the company's own 10-K and 10-Q reports (SEC XBRL). The observations are tied to what the 25-year tests found about the Tenbagger Screen. ✅ positive · ⚠️ take note · ℹ️ information.</p>
+  {% if an.biz.notes %}
+  <div class="table-wrap"><table><tbody>
+    {% for n in an.biz.notes %}<tr><td>{{ n.mark }}</td><td class="wrap"><b>{{ n.title }}</b><span class="sub">{{ n.text }}</span></td></tr>{% endfor %}
+  </tbody></table></div>
+  {% endif %}
+  {% if an.biz.years %}
+  <div class="table-wrap section">
+    <table>
+      <thead><tr><th></th>{% for y in an.biz.years %}<th class="r">{{ y.label }}<span class="sub">{{ y.end|date }}</span></th>{% endfor %}<th class="r">12 mo now</th></tr></thead>
+      <tbody>
+        <tr><td>Revenue</td>{% for y in an.biz.years %}<td class="r">{{ y.revenue|usd if y.revenue is not none else '–' }}</td>{% endfor %}<td class="r"><b>{{ an.biz.ttm.revenue|usd if an.biz.ttm.revenue is not none else '–' }}</b></td></tr>
+        <tr><td>Gross margin</td>{% for y in an.biz.years %}<td class="r">{{ ((y.gross_margin * 100)|round|int ~ '%') if y.gross_margin is not none else '–' }}</td>{% endfor %}<td></td></tr>
+        <tr><td>Net income</td>{% for y in an.biz.years %}<td class="r {{ 'neg' if (y.net_income or 0) < 0 }}">{{ y.net_income|usd if y.net_income is not none else '–' }}</td>{% endfor %}<td class="r {{ 'neg' if (an.biz.ttm.net_income or 0) < 0 }}"><b>{{ an.biz.ttm.net_income|usd if an.biz.ttm.net_income is not none else '–' }}</b></td></tr>
+        <tr><td>Operating cash flow</td>{% for y in an.biz.years %}<td class="r {{ 'neg' if (y.op_cf or 0) < 0 }}">{{ y.op_cf|usd if y.op_cf is not none else '–' }}</td>{% endfor %}<td class="r"><b>{{ an.biz.ttm.op_cf|usd if an.biz.ttm.op_cf is not none else '–' }}</b></td></tr>
+        <tr><td>Free cash flow</td>{% for y in an.biz.years %}<td class="r {{ 'pos' if (y.fcf or 0) > 0 else 'neg' if (y.fcf or 0) < 0 }}">{{ y.fcf|usd if y.fcf is not none else '–' }}</td>{% endfor %}<td class="r"><b>{{ an.biz.ttm.fcf|usd if an.biz.ttm.fcf is not none else '–' }}</b></td></tr>
+        <tr><td>Cash</td>{% for y in an.biz.years %}<td class="r">{{ y.cash|usd if y.cash is not none else '–' }}</td>{% endfor %}<td></td></tr>
+        <tr><td>Long-term debt</td>{% for y in an.biz.years %}<td class="r">{{ y.debt|usd if y.debt is not none else '–' }}</td>{% endfor %}<td></td></tr>
+        <tr><td>Total liabilities</td>{% for y in an.biz.years %}<td class="r">{{ y.liabilities|usd if y.liabilities is not none else '–' }}</td>{% endfor %}<td></td></tr>
+        <tr><td>Equity</td>{% for y in an.biz.years %}<td class="r">{{ y.equity|usd if y.equity is not none else '–' }}</td>{% endfor %}<td></td></tr>
+        <tr><td>Shares</td>{% for y in an.biz.years %}<td class="r">{{ y.shares|num if y.shares is not none else '–' }}</td>{% endfor %}<td></td></tr>
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="muted">{{ an.biz.note or 'No fiscal-year figures were found.' }}</p>
+  {% endif %}
+</section>
+{% endif %}
+
+{% if an.ta %}
+<section class="card section">
+  <div class="section-head">
+    <h2>Technical picture {{ 'at signal time' if an.mode == 'signal' else 'now' }}</h2>
+    {% if an.ta.rows %}<span class="muted small">{{ an.ta.date|date }} · ✅ {{ an.ta.counts["✅"] }} · ⚠️ {{ an.ta.counts["⚠️"] }} · 🎲 {{ an.ta.counts["🎲"] }}</span>{% endif %}
+  </div>
+  <p class="muted small"><b>Extra information, does not affect the signal.</b> The interpretations come from the 25-year test (1,966 Tenbagger Screen signals, exits by rule E5). Figures are median returns for 2000–09 / 2010–20 / 2021–23. {% if an.top %}{{ 'This is a ⭐ Top signal' if an.mode == 'signal' else 'P/B is now below 0.5 (Top level)' }}, so the interpretations are those of Top signals.{% endif %}</p>
+  {% if an.ta.rows %}
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th></th><th>Factor</th><th class="r">Value</th><th>What the test tells</th></tr></thead>
+      <tbody>
+      {% for t in an.ta.rows %}
+        <tr><td>{{ t.mark }}</td><td><b>{{ t.name }}</b></td><td class="r">{{ t.value }}</td><td class="wrap">{{ t.text }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p class="muted small">✅ better in all three periods · ⚠️ worse in all periods · 🎲 gem profile: more 10x moves, but weaker in the 2021–23 penny stock bear market · ➖ no reliable effect. In small groups the difference may be chance.</p>
+  {% else %}
+  <p class="muted">{{ an.ta.note }}</p>
+  {% endif %}
+</section>
+{% endif %}
+

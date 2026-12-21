@@ -1,0 +1,27 @@
+<!-- 📡 Signals → https://194-242-56-10.sslip.io/m/gh -->
+{% extends "app.html" %}
+{% block title %}Search · Pennystock Tool{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Search: {{ q or '–' }}</h1>
+  <p>Search by ticker (e.g. <code>DDD</code>) or part of the company name. An exact ticker match takes you straight to the company page.</p></div></div>
+<form method="get" action="/search" class="filters card search-row">
+  <input type="search" name="q" value="{{ q }}" placeholder="Ticker or company name" maxlength="40" autofocus>
+  <button type="submit" class="btn-small">Search</button>
+</form>
+<div class="table-wrap section">
+  <table data-paginate="20">
+    <thead><tr><th>Company</th><th class="r">Price</th><th>Status</th></tr></thead>
+    <tbody>
+    {% for r in results %}
+      <tr>
+        <td><a href="/c/{{ r.cik }}"><span class="ticker">{% if r.cik in watched_ciks %}<span class="star">★</span>{% endif %}{{ r.ticker or "–" }}</span></a><span class="sub">{{ r.name or '' }}</span></td>
+        <td class="r">{{ r.last_close|price }}</td>
+        <td>{% if not r.active %}<span class="badge soon">Not listed</span>{% elif r.red_flags is none %}<span class="muted small">not tracked (over ${{ scope_max|int }} or no data)</span>{% elif r.red_flags %}<span class="badge fail">{{ r.red_flags }} red flags</span>{% elif r.yellow_flags %}<span class="badge warn">{{ r.yellow_flags }} notes</span>{% else %}<span class="badge ok">Clean</span>{% endif %}</td>
+      </tr>
+    {% else %}
+      <tr><td colspan="3" class="empty">{{ 'No matches.' if q else 'Type a search term.' }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

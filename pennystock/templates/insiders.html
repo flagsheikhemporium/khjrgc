@@ -1,0 +1,110 @@
+{% extends "app.html" %}
+{% block title %}Insider buys · Pennystock Tool{% endblock %}
+{% block content %}
+{% from "_macros.html" import sh, chip, toggle %}
+<div class="page-head">
+  <div>
+    <h1>Open-market insider buys</h1>
+    <p>Executives, directors and large owners who have bought shares of their own company on the open market with their own money (<a class="term" href="/learn#transaction-codes">code P</a>). Only companies priced under ${{ scope_max|int }} are included. This is raw data without a screen. Insider buys are not a signal: they are shown as extra information in Tenbagger Screen signals.</p>
+  </div>
+</div>
+
+<div class="filters card">
+  <div class="filter-row"><span class="filter-label">Period</span>
+    {% for d, label in [(7, '7 days'), (30, '30 days'), (90, '90 days'), (365, '1 year')] %}{{ chip(label, params, 'days', d) }}{% endfor %}
+  </div>
+  <div class="filter-row"><span class="filter-label">Price</span>
+    {% for key, label in bands.items() %}{{ chip(label, params, 'band', key) }}{% endfor %}
+  </div>
+  <div class="filter-row"><span class="filter-label">Minimum buy</span>
+    {% for key, label in [('0', 'all'), ('10k', '$10,000'), ('50k', '$50,000'), ('100k', '$100,000'), ('500k', '$500,000')] %}{{ chip(label, params, 'minval', key) }}{% endfor %}
+  </div>
+  <div class="filter-row"><span class="filter-label">Limit</span>
+    {{ toggle('Cluster buys only', params, 'cluster') }}
+    {{ toggle('Buyer is CEO, CFO or chair', params, 'senior') }}
+    {{ toggle('Only companies without red flags', params, 'clean') }}
+    <a href="/insiders" class="reset">Clear filters</a>
+  </div>
+</div>
+
+<section class="grid kpi section">
+  <div class="card"><div class="kpi-label">Open-market buys</div><div class="kpi-value">{{ buys_total|num }}</div><div class="kpi-note">with the chosen filters</div></div>
+  <div class="card"><div class="kpi-label">Companies</div><div class="kpi-value">{{ company_total|num }}</div><div class="kpi-note">with at least one buy</div></div>
+  <div class="card"><div class="kpi-label"><a class="term" href="/learn#cluster">Cluster buys</a></div><div class="kpi-value">{{ cluster_total|num }}</div><div class="kpi-note">companies with 2+ buyers</div></div>
+  <div class="card"><div class="kpi-label">Total bought</div><div class="kpi-value">{{ value_total|usd }}</div><div class="kpi-note">insiders' own money</div></div>
+</section>
+
+<section class="card section table-card">
+  <div class="section-head"><h2>By company</h2>
+    <span class="muted small">{% if company_total > companies|length %}first {{ companies|length }} of {{ company_total|num }}{% else %}{{ company_total|num }} companies{% endif %}{% if params.sort == 'date' %} · clusters and newest first{% endif %}</span></div>
+  <div class="table-wrap">
+    <table data-paginate="20">
+      <thead><tr>
+        {{ sh('Company', 'ticker', params, '', 'asc') }}
+        {{ sh('Buyers', 'buyers', params) }}
+        <th class="r">Buys</th>
+        {{ sh('Total', 'value', params, 'r') }}
+        <th class="r">Average price</th>
+        {{ sh('Price now', 'price', params, 'r', 'asc') }}
+        {{ sh('Change', 'change', params, 'r') }}
+        <th>Risk flags</th>
+        {{ sh('Latest buy', 'date', params) }}
+      </tr></thead>
+      <tbody>
+      {% for c in companies %}
+        <tr>
+          <td><a href="/c/{{ c.cik }}"><span class="ticker">{% if c.cik in watched_ciks %}<span class="star">★</span>{% endif %}{{ c.ticker }}</span></a><span class="sub">{{ (c.company or '')[:38] }}</span></td>
+          <td>{{ c.buyers }}{% if c.cluster %} <span class="badge run">Cluster</span>{% endif %}</td>
+          <td class="r">{{ c.buys }}</td>
+          <td class="r">{{ c.value|usd }}</td>
+          <td class="r">{{ c.avg_price|price }}</td>
+          <td class="r">{{ c.last_close|price }}</td>
+          <td class="r {{ 'pos' if c.change_pct and c.change_pct > 0 else 'neg' if c.change_pct and c.change_pct < 0 }}">{{ c.change_pct|pct }}</td>
+          <td>{% if c.red_flags is none %}<span class="muted small">not calculated</span>{% elif c.red_flags %}<span class="badge fail">{{ c.red_flags }} red</span>{% elif c.yellow_flags %}<span class="badge warn">{{ c.yellow_flags }} notes</span>{% else %}<span class="badge ok">Clean</span>{% endif %}</td>
+          <td>{{ c.latest|date }}</td>
+        </tr>
+      {% else %}
+        <tr><td colspan="9" class="empty">No buys with these filters.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="card section table-card">
+  <div class="section-head"><h2>Individual buys</h2>
+    <span class="muted small">{% if buys_total > buys|length %}first {{ buys|length }} of {{ buys_total|num }} trades{% else %}{{ buys_total|num }} trades{% endif %}</span></div>
+  <div class="table-wrap">
+    <table data-paginate="20">
+      <thead><tr>
+        {{ sh('Trade date', 'date', params) }}
+        {{ sh('Company', 'ticker', params, '', 'asc') }}
+        <th>Buyer</th>
+        <th class="r">Shares</th>
+        <th class="r">Price</th>
+        {{ sh('Value', 'value', params, 'r') }}
+        <th class="r">Owned after</th>
+        {{ sh('Change', 'change', params, 'r') }}
+        <th>Source</th>
+      </tr></thead>
+      <tbody>
+      {% for b in buys %}
+        <tr>
+          <td>{{ b.tx_date|date }}<span class="sub">filed {{ b.filed|date }}</span></td>
+          <td><a href="/c/{{ b.issuer_cik }}"><span class="ticker">{% if b.issuer_cik in watched_ciks %}<span class="star">★</span>{% endif %}{{ b.ticker }}</span></a>{% if b.cluster %} <span class="badge run">Cluster</span>{% endif %}<span class="sub">{{ (b.company or '')[:38] }}</span></td>
+          <td class="wrap">{{ b.owner_name or '–' }}<span class="sub">{{ b.role }}</span></td>
+          <td class="r">{{ b.shares|num }}</td>
+          <td class="r">{{ b.price|price }}</td>
+          <td class="r">{{ b.value|usd }}</td>
+          <td class="r">{{ b.shares_after|num }}</td>
+          <td class="r {{ 'pos' if b.change_pct and b.change_pct > 0 else 'neg' if b.change_pct and b.change_pct < 0 }}">{{ b.change_pct|pct }}</td>
+          <td><a href="{{ b.sec_url }}" target="_blank" rel="noopener noreferrer">Form 4 ↗</a></td>
+        </tr>
+      {% else %}
+        <tr><td colspan="9" class="empty">No buys with these filters.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,9 @@
+#!/bin/sh
+# Pennystock Tool maintenance commands. Usage: sudo pennystock-cli <command>
+set -e
+if [ "$(id -u)" -ne 0 ]; then
+    echo "Run the command with sudo: sudo pennystock-cli $*" >&2
+    exit 1
+fi
+cd /opt/pennystock
+exec runuser -u pennystock -- env PYTHONPATH=/opt/pennystock PYTHONDONTWRITEBYTECODE=1 /opt/pennystock/venv/bin/python -m pennystock.cli "$@"

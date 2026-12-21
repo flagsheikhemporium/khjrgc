@@ -1,0 +1,86 @@
+{% extends "app.html" %}
+{% block title %}Companies and risks · Pennystock Tool{% endblock %}
+{% block content %}
+{% from "_macros.html" import sh, chip, toggle %}
+<div class="page-head">
+  <div>
+    <h1>Companies and risks</h1>
+    <p>All tracked companies (under ${{ scope_max|int }}) with their metrics and risk flags. A <span class="badge fail">red</span> flag is a serious warning. A <span class="badge warn">yellow</span> flag is something to note. Hover over a flag to see the explanation.</p>
+  </div>
+</div>
+
+<div class="filters card">
+  <form method="get" action="/companies" class="filter-row search-row">
+    <span class="filter-label">Search</span>
+    <input type="search" name="q" value="{{ params.q }}" placeholder="Ticker or company name" maxlength="40">
+    <select name="flag" aria-label="Risk flag">
+      <option value="">All flags</option>
+      {% for key, label, sev in flag_options %}<option value="{{ key }}" {{ 'selected' if params.flag == key }}>{{ '🔴' if sev == 'red' else '🟡' if sev == 'yellow' else '⚪' }} {{ label }}</option>{% endfor %}
+    </select>
+    {% for k in ['view', 'band', 'sort', 'dir', 'insider'] %}{% if params[k] %}<input type="hidden" name="{{ k }}" value="{{ params[k] }}">{% endif %}{% endfor %}
+    <button type="submit" class="btn-small">Filter</button>
+  </form>
+  <div class="filter-row"><span class="filter-label">Show</span>
+    {% for key, label in views.items() %}{{ chip(label, params, 'view', key, ' · ' ~ data.counts[key]) }}{% endfor %}
+  </div>
+  <div class="filter-row"><span class="filter-label">Price</span>
+    {% for key, label in bands.items() %}{{ chip(label, params, 'band', key) }}{% endfor %}
+  </div>
+  <div class="filter-row"><span class="filter-label">Limit</span>
+    {{ toggle('Insiders bought 90 days', params, 'insider') }}
+    {% if params.flag %}<a href="{{ qs(params, flag=none, page=none) }}" class="active-chip">✕ flag: {{ params.flag }}</a>{% endif %}
+    {% if params.q %}<a href="{{ qs(params, q=none, page=none) }}" class="active-chip">✕ search: {{ params.q }}</a>{% endif %}
+    <a href="/companies" class="reset">Clear filters</a>
+  </div>
+</div>
+
+<div class="explain section">
+  <strong>Tip:</strong> Choose <em>No red flags</em> and <em>Insiders bought 90 days</em>, and sort by the column <em>Insiders 90 days</em>. That gives the clean companies where management has put in most of its own money.
+  <a class="term" href="/learn#dilution">Dilution</a> = change in share count over 12 months. <a class="term" href="/learn#burn-rate">Cash runway</a> = cash divided by monthly burn. <a class="term" href="/learn#fscore">F-score</a> = quality score 0–9.
+</div>
+
+<section class="card section table-card">
+  <div class="section-head"><span class="muted small">{{ data.total|num }} companies · page {{ page }}/{{ data.pages }}{% if params.sort == 'clean' %} · cleanest and most insider buying first{% endif %}</span></div>
+  <div class="table-wrap">
+    <table data-paginate="20">
+      <thead><tr>
+        {{ sh('Company', 'ticker', params, '', 'asc') }}
+        {{ sh('Price', 'price', params, 'r', 'asc') }}
+        {{ sh('Market cap', 'mcap', params, 'r') }}
+        {{ sh('Insiders 90 days', 'insider', params, 'r') }}
+        {{ sh('Dilution 12 mo', 'dilution', params, 'r', 'asc') }}
+        {{ sh('Cash', 'cash', params, 'r') }}
+        {{ sh('Cash runway', 'runway', params, 'r') }}
+        {{ sh('Revenue 12 mo', 'revenue', params, 'r') }}
+        {{ sh('F-score', 'fscore', params, 'r') }}
+        {{ sh('Risk flags', 'flags', params, '', 'asc') }}
+      </tr></thead>
+      <tbody>
+      {% for m in data.rows %}
+        <tr>
+          <td><a href="/c/{{ m.cik }}"><span class="ticker">{% if m.cik in watched_ciks %}<span class="star">★</span>{% endif %}{{ m.ticker or "–" }}</span></a><span class="sub">{{ (m.name or '')[:40] }}</span></td>
+          <td class="r">{{ m.last_close|price }}</td>
+          <td class="r">{{ m.market_cap|usd }}</td>
+          <td class="r">{% if m.ib_n %}{{ m.ib_val|usd }}<span class="sub">{{ m.ib_n }} buys · {{ m.ib_last|date }}</span>{% else %}–{% endif %}</td>
+          <td class="r {{ 'neg' if m.dilution_pct and m.dilution_pct > 25 }}">{{ m.dilution_pct|pct }}</td>
+          <td class="r">{{ m.cash|usd }}</td>
+          <td class="r {{ 'neg' if m.runway_months is not none and m.runway_months < 12 }}">{% if m.runway_months is not none %}{{ m.runway_months|int }} mo{% elif m.op_cf_ttm and m.op_cf_ttm > 0 %}<span class="pos">no cash burn</span>{% else %}–{% endif %}</td>
+          <td class="r">{{ m.revenue_ttm|usd }}</td>
+          <td class="r">{% if m.fscore is not none %}{{ m.fscore }}/{{ m.fscore_n }}{% else %}–{% endif %}</td>
+          <td class="wrap">{% for f in m.flag_list %}<a class="badge {{ 'fail' if f.severity == 'red' else 'warn' if f.severity == 'yellow' else 'soon' }}" href="/learn#{{ f.anchor }}" title="{{ f.text }}">{{ f.title }}</a> {% else %}<span class="badge ok">Clean</span>{% endfor %}</td>
+        </tr>
+      {% else %}
+        <tr><td colspan="10" class="empty">No companies with these filters.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if data.pages > 1 %}
+  <nav class="toc section" aria-label="Pages">
+    {% if page > 1 %}<a href="{{ qs(params, page=page - 1) }}">← Previous</a>{% endif %}
+    <span class="muted small">Page {{ page }}/{{ data.pages }}</span>
+    {% if page < data.pages %}<a href="{{ qs(params, page=page + 1) }}">Next →</a>{% endif %}
+  </nav>
+  {% endif %}
+</section>
+{% endblock %}

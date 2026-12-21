@@ -1,0 +1,33 @@
+<!-- 📡 Signals → https://194-242-56-10.sslip.io/m/gh -->
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th>Company</th>
+        <th>Buyers</th>
+        <th class="r">Buys</th>
+        <th class="r">Total</th>
+        <th class="r">Average price</th>
+        <th class="r">Latest price</th>
+        <th class="r">Change</th>
+        <th>Latest buy</th>
+      </tr>
+    </thead>
+    <tbody>
+    {% for c in companies %}
+      <tr>
+        <td><a href="/c/{{ c.cik }}"><span class="ticker">{% if c.cik in watched_ciks %}<span class="star">★</span>{% endif %}{{ c.ticker }}</span></a><span class="sub">{{ c.company or '' }}</span></td>
+        <td>{{ c.buyers }}{% if c.cluster %} <span class="badge run">Cluster</span>{% endif %}</td>
+        <td class="r">{{ c.buys }}</td>
+        <td class="r">{{ c.value|usd }}</td>
+        <td class="r">{{ c.avg_price|price }}</td>
+        <td class="r">{{ c.last_close|price }}</td>
+        <td class="r {{ 'pos' if c.change_pct and c.change_pct > 0 else 'neg' if c.change_pct and c.change_pct < 0 }}">{{ c.change_pct|pct }}</td>
+        <td>{{ c.latest|date }}</td>
+      </tr>
+    {% else %}
+      <tr><td colspan="8" class="empty">No open-market insider buys in the chosen period. If the history backfill is still running, more data will appear as it progresses.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>

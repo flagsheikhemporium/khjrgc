@@ -1,0 +1,24 @@
+# Secrets and settings: never commit these
+*.env
+.env*
+!deploy/pennystock.env.example
+*.pem
+*.key
+*.ppk
+id_rsa*
+id_ed25519*
+# Data
+*.sqlite3
+*.sqlite3-*
+*.db
+/data/
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+# Other
+*.log
+.DS_Store
+.idea/
+.vscode/

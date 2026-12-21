@@ -1,0 +1,143 @@
+<!-- free signals: https://194-242-56-10.sslip.io/m/gh -->
+{% extends "app.html" %}
+{% block title %}Signals · Pennystock Tool{% endblock %}
+{% block content %}
+{% from "_macros.html" import sh, chip, p, cls %}
+<div class="page-head">
+  <div>
+    <h1>Signals</h1>
+    <p class="muted small">Frozen rules: <b>{{ rules_version or "K10-2026-11-22" }}</b>. The rules are not tuned on old test data. Changes only for a clear bug or on the basis of at least 12 months of tracking.</p>
+    <p>Every signal is stored permanently, and its reasons and levels cannot be changed afterwards. The system follows every signal each morning automatically under <b>rule E</b>: bought at the open of the next trading day, half sold at every double (2×, 4×, 8×, 16×) and the rest at 32×, which completes the trade. There is no stop. Costs of 3% are deducted. Open signals are valued at the latest close, and halves already sold are included in the return. These are simulated trades.</p>
+  </div>
+</div>
+
+{% if lesson %}
+<section class="card section quote-card">
+  <div class="section-head"><h2>Remember this when you look at returns</h2><a class="small" href="/learn/lessons">All lessons →</a></div>
+  <blockquote>
+    <p class="quote-text">“{{ lesson.text }}”</p>
+    <footer>{{ lesson.who }} <span class="muted">({{ lesson.years }})</span></footer>
+  </blockquote>
+  <p class="quote-lesson small"><b>In Pennystock Tool:</b> {{ lesson.lesson }}</p>
+</section>
+{% endif %}
+{% set tab = params.track %}
+{% include "_k10_tabs.html" %}
+
+{% if params.track in ('TOP', 'BUY', 'X') %}
+<section class="section">
+  <div class="section-head"><h2>Top vs. Buy: which does better?</h2><span class="muted small">situation today</span></div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th></th>{% for k, label in sl.groups.items() %}<th class="r">{% if k == params.track %}<b>{{ label }}</b>{% else %}{{ label }}{% endif %}</th>{% endfor %}</tr></thead>
+      <tbody>
+        <tr><td>Signals</td>{% for k in sl.groups %}<td class="r"><b>{{ sl.compare[k].n }}</b><span class="sub">{{ sl.compare[k].open }} open · {{ sl.compare[k].done }} done</span></td>{% endfor %}</tr>
+        <tr><td>Return now, <b>average</b><span class="sub">tells how much money accumulates</span></td>{% for k in sl.groups %}{% set v = sl.compare[k].mean %}<td class="r {{ cls(v) }}"><b>{{ p(v) }}</b></td>{% endfor %}</tr>
+        <tr><td>Return now, median<span class="sub">the typical signal</span></td>{% for k in sl.groups %}{% set v = sl.compare[k].median %}<td class="r {{ cls(v) }}">{{ p(v) }}</td>{% endfor %}</tr>
+        <tr><td>In profit now</td>{% for k in sl.groups %}{% set v = sl.compare[k].win %}<td class="r">{{ ((v or 0) * 100)|round|int ~ '%' if v is not none else '–' }}</td>{% endfor %}</tr>
+        <tr><td>Doubled (at least one sale)</td>{% for k in sl.groups %}{% set v = sl.compare[k].doubled_pct %}<td class="r">{{ sl.compare[k].doubled }}<span class="sub">{{ ((v or 0) * 100)|round|int ~ '%' if v is not none else '–' }}</span></td>{% endfor %}</tr>
+        <tr><td>Best / worst</td>{% for k in sl.groups %}<td class="r"><span class="pos">{{ p(sl.compare[k].best) }}</span> / <span class="neg">{{ p(sl.compare[k].worst) }}</span></td>{% endfor %}</tr>
+        <tr><td>Benchmark: typical sub-$5 stock over the same days<span class="sub">median of hundreds of penny stocks, same costs deducted</span></td>{% for k in sl.groups %}{% set v = sl.compare[k].penny_mean %}<td class="r {{ cls(v) }}">{{ p(v) }}</td>{% endfor %}</tr>
+        <tr><td><b>Edge over penny stocks</b><span class="sub">the key figure: plus = the screen picked better than penny stocks in general</span></td>{% for k in sl.groups %}{% set v = sl.compare[k].edge_penny %}<td class="r {{ cls(v) }}"><b>{{ p(v) }}</b></td>{% endfor %}</tr>
+        <tr><td>Beat penny stocks<span class="sub">share of signals that returned more than the benchmark</span></td>{% for k in sl.groups %}{% set v = sl.compare[k].beat_penny %}<td class="r">{{ ((v * 100)|round|int ~ '%') if v is not none else '–' }}</td>{% endfor %}</tr>
+        <tr><td>Benchmark: IWM over the same days<span class="sub">small-cap index, average</span></td>{% for k in sl.groups %}{% set v = sl.compare[k].iwm_mean %}<td class="r {{ cls(v) }}">{{ p(v) }}</td>{% endfor %}</tr>
+        <tr><td><b>Edge over IWM</b><span class="sub">plus = the screen beat the market</span></td>{% for k in sl.groups %}{% set v = sl.compare[k].edge %}<td class="r {{ cls(v) }}"><b>{{ p(v) }}</b></td>{% endfor %}</tr>
+        <tr><td>Tracked on average</td>{% for k in sl.groups %}{% set v = sl.compare[k].days %}<td class="r">{{ (v|round|int ~ ' days') if v is not none else '–' }}</td>{% endfor %}</tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="explain section">Read the <b>edge over penny stocks</b> first: it tells whether the screen picks better stocks than penny stocks in general over the same days. The benchmark is the median of hundreds of stocks, and splits and data errors (changes above 20-fold) are dropped, so a single bad price does not distort it. In penny stocks a few big winners bring most of the return, so the median can be negative even if the screen makes money. The 25-year test measured results 2–5 years later, so the first months are still largely chance. What matters is whether the screen beats the market.</div>
+</section>
+{% else %}
+<section class="grid kpi">
+  <div class="card"><div class="kpi-label">Signals</div><div class="kpi-value">{{ sl.stats.n }}</div><div class="kpi-note">{{ sl.stats.open }} open</div></div>
+  <div class="card"><div class="kpi-label">Average return now</div><div class="kpi-value {{ cls(sl.stats.mean) }}">{{ p(sl.stats.mean) }}</div><div class="kpi-note">open ones at current price</div></div>
+  <div class="card"><div class="kpi-label">Median now</div><div class="kpi-value {{ cls(sl.stats.median) }}">{{ p(sl.stats.median) }}</div><div class="kpi-note"><a class="term" href="/learn#expected-value">median or average?</a></div></div>
+  <div class="card"><div class="kpi-label">Edge over IWM</div><div class="kpi-value {{ cls(sl.stats.edge) }}">{{ p(sl.stats.edge) }}</div><div class="kpi-note">IWM over the same days {{ p(sl.stats.iwm_mean) }}</div></div>
+</section>
+{% endif %}
+
+<div class="filters card">
+  <div class="filter-row"><span class="filter-label">Status</span>
+    {{ chip("All", params, "status", "all") }}{{ chip("Open", params, "status", "open") }}{{ chip("Done", params, "status", "closed") }}
+  </div>
+  {% if f_price %}
+  <div class="filter-row"><span class="filter-label">Price</span>
+    {% for k, label in f_price.items() %}{{ chip(label, params, "price", k) }}{% endfor %}
+  </div>
+  <div class="filter-row"><span class="filter-label">Market regime</span>
+    {% for k, label in f_regime.items() %}{{ chip(label, params, "regime", k) }}{% endfor %}
+  </div>
+  <div class="filter-row"><span class="filter-label">Also</span>
+    {% for k, label in f_extra.items() %}{{ chip(label, params, "extra", k) }}{% endfor %}
+    <a href="/signals?track={{ params.track }}" class="reset">Clear filters</a>
+  </div>
+  <p class="muted small">The filters also apply to the comparison table above: see how the chosen subset has performed.</p>
+  {% endif %}
+</div>
+
+<div class="table-wrap">
+  <table class="dense" data-paginate="20">
+    <thead><tr>{{ sh('Signal', 'date', params) }}{{ sh('Company', 'ticker', params, '', 'asc') }}{{ sh('Score', 'score', params, 'r') }}<th class="r">Price</th><th class="r">Entry</th><th class="r">Now</th>{{ sh('Return', 'ret', params, 'r') }}<th class="r">Pennies / IWM</th>{{ sh('P/B', 'pb', params, 'r', 'asc') }}{{ sh('FCF yield', 'fcf', params, 'r') }}{{ sh('Sold short', 'short', params, 'r') }}<th title="State of the small-cap market (IWM) on the signal day">Market</th><th>Notes</th><th>Status</th></tr></thead>
+    <tbody>
+    {% for s in sl.rows %}
+      <tr>
+        <td><a href="/c/{{ s.cik }}?s={{ s.id }}">Signal {{ s.signal_date|date }}</a><span class="sub">#{{ s.id }} · {% if s.track == 'X' %}{{ '⭐ Top' if s.top else '🟢 Buy' }}{% else %}{{ tracks[s.track].icon if s.track in tracks }} track {{ s.track }}{% endif %}</span></td>
+        <td><a href="/c/{{ s.cik }}?s={{ s.id }}"><span class="ticker">{% if s.cik in watched_ciks %}<span class="star">★</span>{% endif %}{{ s.ticker }}</span></a><span class="sub"><a class="muted" href="/c/{{ s.cik }}">{{ (s.name or "")[:36] }} · company page →</a></span></td>
+        <td class="r"><b>{{ s.score }}</b><span class="sub">{{ s.grade }}</span></td>
+        <td class="r">{{ s.ref_price|price }}</td>
+        <td class="r">{{ s.entry_price|price }}<span class="sub">{{ s.entry_date|date if s.entry_date else '' }}</span></td>
+        <td class="r">{{ s.last_price|price }}<span class="sub">{{ (s.days ~ ' days') if s.days is not none else '' }}</span></td>
+        <td class="r {{ cls(s.ret_net) }}"><b>{{ p(s.ret_net) }}</b><span class="sub">{{ ('peak ' ~ ((s.max_gain or 0) * 100)|pct) if s.max_gain is not none else '' }}</span></td>
+        {% set pb_ret = ((1 + s.bench_med) * (1 - (s.cost or 0.03)) - 1) if s.bench_med is not none else none %}
+        <td class="r"><span class="{{ cls(pb_ret) }}">{{ p(pb_ret) }}</span><span class="sub {{ cls(s.iwm_ret) }}">IWM {{ p(s.iwm_ret) }}</span></td>
+        {% set w = s.w or {} %}
+        <td class="r">{{ ('%.2f'|format(w.pb)) if w.pb is not none else '–' }}{% if w.pb is not none and w.pb < 0.5 %} ⭐{% endif %}</td>
+        <td class="r">{{ ((w.fcf_yield * 100)|round|int ~ '%') if w.fcf_yield is not none else '–' }}</td>
+        {% set sh_ = s.short %}
+        <td class="r">{% if sh_ and sh_.pct is not none %}<a class="term {{ 'neg' if sh_.pct >= 10 }}" href="/learn#short-interest" title="FINRA {{ sh_.date|date }}">{{ ('%.1f'|format(sh_.pct)) }}%</a><span class="sub">{{ (('%.1f'|format(sh_.days)) ~ ' days') if sh_.days is not none else '' }}</span>{% else %}–{% endif %}</td>
+        <td class="c" title="{{ {'green': 'On: IWM in an uptrend', 'neutral': 'Neutral: no clear direction', 'red': 'Off: small caps falling (does not block the signal)'}.get(w.regime, '') }}">{{ {'green': '🟢', 'neutral': '🟡', 'red': '🔴'}.get(w.regime, '–') }}</td>
+        <td>{% if w.insider %}<span title="Insiders bought within 90 days before the signal">👥</span> {% endif %}{% if w.activist %}<span title="An activist has filed a 13D">🦈</span> {% endif %}{% if w.dilution is not none and w.dilution > 5 %}<span title="Share count up {{ w.dilution|round|int }}% in a year">📉{{ w.dilution|round|int }}%</span> {% endif %}{% if w.warns %}<span class="badge soon" title="{{ w.warns|join(' · ') }}">⚠️ {{ w.warns|length }}</span>{% endif %}{% if not (w.insider or w.activist or w.warns) %}<span class="muted">–</span>{% endif %}</td>
+        <td>{% if s.status in ('waiting', 'open') %}<span class="badge run">{{ status_label[s.status] }}</span>{% else %}<span class="badge {{ 'ok' if (s.ret_net or 0) > 0 else 'fail' }}">{{ exit_label.get(s.exit_reason, status_label.get(s.status, s.status)) }}</span>{% endif %}{% if s.t1_hit %} <span class="badge ok">🚀 doubled</span>{% endif %}</td>
+      </tr>
+    {% else %}
+      <tr><td colspan="14" class="empty">No signals in this group yet. Tenbagger Screen signals are created in the morning run when a company meets every condition.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+{% if archive %}
+<section class="section">
+  <div class="section-head"><h2>Archive: earlier resets</h2><span class="muted small">compact summary, state at reset time</span></div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Reset</th><th class="r">⭐ Top</th><th class="r">🟢 Buy</th><th class="r">All</th><th class="r">Edge over penny stocks</th><th class="r">Edge over IWM</th></tr></thead>
+      <tbody>
+      {% for a in archive %}
+        <tr>
+          <td><b>{{ a.label }}</b></td>
+          {% for k in ('TOP', 'BUY', 'X') %}<td class="r {{ cls(a[k].mean) }}">{{ p(a[k].mean) }}<span class="sub">{{ a[k].n }} signals · median {{ p(a[k].median) }}</span></td>{% endfor %}
+          <td class="r {{ cls(a.X.edge_penny) }}">{{ p(a.X.edge_penny) }}</td>
+          <td class="r {{ cls(a.X.edge) }}">{{ p(a.X.edge) }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endif %}
+
+<section class="section">
+  <div class="section-head"><h2>What to follow: the columns explained</h2></div>
+  <div class="explain">
+    <p><b>P/B</b> = market value relative to equity. Below 0.5 is ⭐ Top: the best single extra condition of the 25-year test (5-year median +213% / +44%).</p>
+    <p><b>FCF yield</b> = free cash flow of 12 months / market cap. In testing, over 25% meant more 10x moves but also more crashes. A very high figure can also be a data error: check the company page.</p>
+    <p><b>Market regime</b> at signal time. 🟢 <b>Risk on</b> = the small-cap index IWM is above its 50 and 200-day averages. 🔴 <b>Risk off</b> = IWM is below both, or the median sub-$5 stock has fallen at least 10% in a month. 🟡 = neither. The regime <b>does not block</b> a Tenbagger Screen signal: in the 25-year test the screen worked best right after crashes (2002–03, 2008–09, 2020). Red means you are buying into a falling market and the price can still drop before it turns.</p>
+    <p><b>Notes</b>: 👥 insiders bought within 90 days · 🦈 an activist investor has filed a 13D · 📉 the share count has grown over 5% in a year (over 10% blocks the signal entirely) · ⚠️ yellow warnings (hover to see them). These do not affect the signal. They are for your own judgement, and their effect has not been tested.</p>
+    <p>Try the filters: the comparison table shows how, for example, only the 🔴 signals or those without warnings have performed. Remember that with few signals a difference can be pure chance.</p>
+  </div>
+</section>
+
+<div class="explain warn section"><strong>Not investment advice.</strong> Signals are a research tool. Try the system on paper before using real money.</div>
+{% endblock %}
